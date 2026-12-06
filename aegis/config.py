@@ -404,6 +404,14 @@ class AegisSettings(BaseSettings):
         default=True,
         description="Reject governed requests when signed durable evidence cannot be committed.",
     )
+    require_sender_signature: bool = Field(
+        default=False,
+        description=(
+            "Require a valid Ed25519 signature from the caller over the canonical "
+            "sender statement. Enable it per deployment when every client can sign; "
+            "otherwise the manifest records sender.present=false instead of failing."
+        ),
+    )
     require_lsm: bool = Field(
         default=True,
         description="Require active AppArmor/SELinux confinement in strict runtime mode.",

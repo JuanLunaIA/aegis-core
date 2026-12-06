@@ -1970,7 +1970,11 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             raw_body,
             response_bytes,
             store=state.capture_spool,
-            context={"headers": capture_context or {}, "source": "gateway"},
+            context={
+                "headers": capture_context or {},
+                "source": "gateway",
+                "require_sender_signature": cfg.require_sender_signature,
+            },
         )
 
         commit_start = time.perf_counter()

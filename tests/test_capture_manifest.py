@@ -9,11 +9,13 @@ import hashlib
 import json
 import stat
 
+import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from aegis.core.capture import (
     CAPTURE_VERSION,
+    CaptureSignatureError,
     CaptureStore,
     canonical_capture,
     capture_hash,
@@ -193,3 +195,12 @@ def test_capture_manifest_records_actor_use_reasoning_and_sender_signature(
     assert manifest["reasoning"][0]["text"] == "Consider the claim policy."
     assert manifest["reasoning"][0]["reasoning_tokens"] == 12
     assert "ana@example.test" not in canonical_capture(manifest).decode()
+
+
+def test_required_sender_signature_fails_closed(tmp_path) -> None:
+    with pytest.raises(CaptureSignatureError):
+        extract_capture_manifest(
+            json.dumps(_request()).encode(),
+            store=CaptureStore(tmp_path),
+            context={"headers": {}, "require_sender_signature": True},
+        )
