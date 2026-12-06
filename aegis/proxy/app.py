@@ -18,6 +18,7 @@ from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager, suppress
 from dataclasses import dataclass
 from datetime import timedelta
+from pathlib import Path
 from secrets import randbelow
 from threading import Lock
 from typing import Annotated, Any, cast
@@ -39,6 +40,7 @@ from aegis.auth.oidc import HTTPXJWKSTransport, OIDCConfig, OIDCManager
 from aegis.auth.principal import Principal
 from aegis.config import AegisSettings, get_settings
 from aegis.core import observability
+from aegis.core.capture import CaptureSpool, extract_capture_manifest
 from aegis.core.circuit_breaker import CircuitOpenError
 from aegis.core.crypto_audit import AuditNode, CryptographicAuditLedger
 from aegis.core.evidence_hash import StreamDigestRecorder, response_digests
@@ -382,6 +384,9 @@ class _AppState:
     # short TTL because `disk_usage` is a statvfs and this runs per request.
     _wal_space_free: int | None = None
     _wal_space_checked_at: float = 0.0
+    # Append-only attachment spool opened before the seccomp lockdown; the
+    # request path must never open a new file after the filter is installed.
+    capture_spool: CaptureSpool | None = None
     # Scans retrieved content -- tool results, RAG context -- for embedded
     # injection. None when rag_injection_scanning is off. Covers the indirect
     # case the WAF structurally cannot: a clean user turn carrying a poisoned
@@ -1681,6 +1686,12 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
 
             warmup_rust_runtime()
 
+            # Attachments must survive the seccomp lockdown, which forbids new
+            # file opens in the request path. Open one append-only spool here,
+            # before the filter, and write frames through this fd afterwards.
+            state.capture_spool = CaptureSpool(Path(cfg.wal_path).parent / "attachments.spool")
+            startup_cleanup.callback(state.capture_spool.close)
+
             guard = None
             try:
                 from aegis.core.seccomp_guard import (
@@ -1891,7 +1902,13 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
         return cfg.principal_signer_ref(principal.auth_method, principal.subject)
 
     def _meter(
-        principal: Principal, request_id: str, *, model: object, provider: str, usage: Usage
+        principal: Principal,
+        request_id: str,
+        *,
+        model: object,
+        provider: str,
+        usage: Usage,
+        request_headers: dict[str, str] | None = None,
     ) -> None:
         """Queue one committed request for Cloud metering; never affects the response.
 
@@ -1899,6 +1916,15 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
         """
         if state.usage_outbox is None:
             return
+        headers = request_headers or {}
+        actor_id = headers.get("x-aegis-actor-id", "").strip()
+        dimensions = {
+            "actor_id": actor_id,
+            "actor_kind": headers.get("x-aegis-actor-kind", "").strip(),
+            "use_case": headers.get("x-aegis-use-case", "").strip(),
+            "sector": headers.get("x-aegis-sector", "").strip(),
+            "trace_id": headers.get("x-aegis-trace-id", "").strip(),
+        }
         try:
             state.usage_outbox.record(
                 request_id,
@@ -1906,6 +1932,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                 model=str(model or "unknown"),
                 provider=provider,
                 usage=usage,
+                dimensions=dimensions,
             )
         except OSError:
             logger.exception("usage event not written to the metering outbox")
@@ -1926,6 +1953,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
         pii_restored: bool = False,
         *,
         signer_name: str,
+        capture_context: dict[str, str] | None = None,
     ) -> AuditNode:
         """Commit mandatory request-response evidence before any terminal response."""
         # PII redaction: replace tenant_id with a one-way hash prefix when
@@ -1936,6 +1964,14 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             audit_sid = hashlib.sha256(audit_identity.encode()).hexdigest()[:16]
         else:
             audit_sid = audit_identity
+
+        capture_manifest = await asyncio.to_thread(
+            extract_capture_manifest,
+            raw_body,
+            response_bytes,
+            store=state.capture_spool,
+            context={"headers": capture_context or {}, "source": "gateway"},
+        )
 
         commit_start = time.perf_counter()
         try:
@@ -1983,6 +2019,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                     # therefore unprovable; recording it puts the outcome inside
                     # the bytes the MMR commits to, where a proof can reach it.
                     waf_verdict=WAF_VERDICT_PASSED,
+                    capture_manifest=capture_manifest,
                 )
                 # Content-free by policy: no payload, tenant or subject value
                 # ever becomes a span attribute, exactly as for metric labels.
@@ -2631,6 +2668,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                             summary.token_count,
                             summary.tool_calls,
                         ),
+                        request_headers=dict(request.headers),
                     )
                     for entity, count in summary.redaction_hits.items():
                         observability.STREAM_REDACTIONS.labels(
@@ -2846,6 +2884,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             upstream_bytes=upstream.content,
             pii_restored=pii_map is not None and pii_map.restored > 0,
             signer_name=_signer(principal),
+            capture_context=dict(request.headers),
         )
         _meter(
             principal,
@@ -2853,6 +2892,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             model=body.get("model"),
             provider="openai",
             usage=usage_from_response("openai", resp_json, raw_body),
+            request_headers=dict(request.headers),
         )
         queued = _enqueue_analysis(
             request_id,
@@ -3037,6 +3077,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                         summary.token_count,
                         summary.tool_calls,
                     ),
+                    request_headers=dict(request.headers),
                 )
                 for entity, count in summary.redaction_hits.items():
                     observability.STREAM_REDACTIONS.labels(provider="anthropic", entity=entity).inc(
@@ -3228,6 +3269,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             upstream_bytes=upstream.content,
             pii_restored=pii_map is not None and pii_map.restored > 0,
             signer_name=_signer(principal),
+            capture_context=dict(request.headers),
         )
         _meter(
             principal,
@@ -3235,6 +3277,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             model=body.get("model"),
             provider="anthropic",
             usage=usage_from_response("anthropic", response_json, raw_body),
+            request_headers=dict(request.headers),
         )
         response = Response(
             content=response_content,
@@ -3423,6 +3466,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             upstream_bytes=upstream.content,
             pii_restored=pii_map is not None and pii_map.restored > 0,
             signer_name=_signer(principal),
+            capture_context=dict(request.headers),
         )
         _meter(
             principal,
@@ -3430,6 +3474,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             model=body.get("model"),
             provider="openai",
             usage=usage_from_response("openai", response_json, raw_body),
+            request_headers=dict(request.headers),
         )
         queued = _enqueue_analysis(
             request_id,

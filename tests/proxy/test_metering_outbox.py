@@ -57,6 +57,33 @@ def _flush(outbox: UsageOutbox) -> int:
     return asyncio.run(outbox.flush_once())
 
 
+def test_dimensions_are_carried_to_the_batch(tmp_path: Path) -> None:
+    seen: list[httpx.Request] = []
+    outbox = UsageOutbox(tmp_path / "usage.jsonl", transport=_transport(202, seen=seen))
+    assert outbox.record(
+        "dim-1",
+        tenant_id="acme",
+        model="gpt-x",
+        provider="openai",
+        usage=(10, 5, 0),
+        dimensions={
+            "actor_id": "employee-42",
+            "actor_kind": "human",
+            "use_case": "claims-triage",
+            "sector": "insurance",
+            "trace_id": "trace-1",
+        },
+    )
+    assert _flush(outbox) == 1
+    payload = json.loads(seen[0].content)
+    event = payload["events"][0]
+    assert event["actor_id"] == "employee-42"
+    assert event["actor_kind"] == "human"
+    assert event["use_case"] == "claims-triage"
+    assert event["sector"] == "insurance"
+    assert event["trace_id"] == "trace-1"
+
+
 def test_batch_is_signed_the_way_the_control_plane_verifies(tmp_path: Path) -> None:
     seen: list[httpx.Request] = []
     outbox = UsageOutbox(tmp_path / "usage.jsonl", transport=_transport(202, seen=seen))

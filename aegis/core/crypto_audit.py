@@ -716,6 +716,13 @@ class AuditNode:
     # leaf (`build_merkle_leaf`). The leaf is the one a zero-knowledge inclusion
     # proof can speak about, because the tree commits to those bytes.
     waf_verdict: str = ""
+    # Structured per-call capture: attachments (content-addressed), skills,
+    # MCP servers (URL + key fingerprint), reasoning and tool calls. The
+    # canonical manifest hash is bound by the node signature below; it is not a
+    # node_hash input, so old chains keep their hashes and proofs. A verifier
+    # must recompute capture_hash from capture and compare it.
+    capture: dict[str, Any] | None = None
+    capture_hash: str = ""
 
     def __post_init__(self) -> None:
         self.__creation_hash__: str = self.node_hash
@@ -791,6 +798,8 @@ class AuditNode:
             # ``sealed_ciphertext`` with no version key can only mean that one.
             "shredding_version": (SHRED_SCHEME_V1 if data.get("sealed_ciphertext") else ""),
             "waf_verdict": "",
+            "capture": None,
+            "capture_hash": "",
         }
         # Remove legacy field if present
         data.pop("payload", None)
@@ -899,6 +908,18 @@ def _dual_digest_binding(params: dict[str, Any]) -> str:
     return f"upstream={upstream or ''};client={client or ''};restored={int(restored)}"
 
 
+def _capture_manifest_digest(capture_manifest: dict[str, Any] | None) -> str:
+    """Validate and hash a capture manifest before it is signed into a node."""
+    if capture_manifest is None:
+        return ""
+    from aegis.core.capture import canonical_capture, capture_hash
+
+    canonical = canonical_capture(capture_manifest)
+    if len(canonical) > 256 * 1024:
+        raise ValueError("capture manifest exceeds 256 KiB")
+    return capture_hash(capture_manifest)
+
+
 def _build_signed_payload(
     prev_hash: str,
     merkle_root: str,
@@ -910,6 +931,7 @@ def _build_signed_payload(
     status: str = NODE_STATUS_COMMITTED,
     signature_scheme: str = "",
     dual_digest: str = "",
+    capture_hash: str = "",
 ) -> bytes:
     """Canonical bytes covered by a node's signature.
 
@@ -996,6 +1018,14 @@ def _build_signed_payload(
     # without it rebuilds the shorter payload (see `_dual_digest_binding`).
     if dual_digest:
         fields.append(dual_digest)
+    if capture_hash:
+        if (
+            not isinstance(capture_hash, str)
+            or len(capture_hash) != 64
+            or any(ch not in "0123456789abcdef" for ch in capture_hash)
+        ):
+            raise ValueError("capture_hash must be a lowercase SHA-256 hex digest")
+        fields.append(capture_hash)
     return "|".join(fields).encode()
 
 
@@ -1049,6 +1079,7 @@ def signed_payload_candidates_for(node: AuditNode) -> list[bytes]:
         signature_meaning=node.signature_meaning,
         status=node.status,
         dual_digest=dual_digest,
+        capture_hash=node.capture_hash,
     )
     prebinding = _build_prebinding_signed_payload(
         prev_hash=node.prev_hash,
@@ -1071,6 +1102,7 @@ def signed_payload_candidates_for(node: AuditNode) -> list[bytes]:
                 status=node.status,
                 signature_scheme=node.signature_scheme,
                 dual_digest=dual_digest,
+                capture_hash=node.capture_hash,
             )
         )
     for candidate in (annotated, prebinding):
@@ -1420,6 +1452,7 @@ class CryptographicAuditLedger:
         signer_name: str = "",
         signature_meaning: str = "",
         waf_verdict: str = WAF_VERDICT_UNRECORDED,
+        capture_manifest: dict[str, Any] | None = None,
     ) -> AuditNode:
         """Commit a full forensic record (request + response) to the chain.
 
@@ -1453,6 +1486,7 @@ class CryptographicAuditLedger:
             params["usage"] = usage
         _require_finite_json(params, field="sampling_params")
         dual_digest = self._dual_digest_params(params)
+        capture_digest = _capture_manifest_digest(capture_manifest)
 
         req_hash = self._payload_digest(request_bytes, tenant_id)
         resp_hash = self._payload_digest(response_bytes, tenant_id) if response_bytes else ""
@@ -1506,6 +1540,7 @@ class CryptographicAuditLedger:
                         status=NODE_STATUS_COMMITTED,
                         signature_scheme=bound_scheme,
                         dual_digest=dual_digest,
+                        capture_hash=capture_digest,
                     )
                 )
             except Exception:
@@ -1543,6 +1578,8 @@ class CryptographicAuditLedger:
                 sealed_ciphertext=sealed.ciphertext.hex() if sealed else "",
                 shredding_version=sealed.scheme if sealed else SHRED_SCHEME_UNSEALED,
                 waf_verdict=waf_verdict,
+                capture=capture_manifest,
+                capture_hash=capture_digest,
             )
 
             try:
@@ -1762,6 +1799,7 @@ class CryptographicAuditLedger:
         response_upstream_sha256: str | None = None,
         response_client_sha256: str | None = None,
         pii_restored: bool = False,
+        capture_manifest: dict[str, Any] | None = None,
     ) -> AuditNode:
         """Commit one terminal record for an incrementally hashed response.
 
@@ -1926,6 +1964,7 @@ class CryptographicAuditLedger:
         if pii_restored:
             params["pii_restored"] = True
         dual_digest = self._dual_digest_params(params)
+        capture_digest = _capture_manifest_digest(capture_manifest)
 
         with self._lock:
             self._refuse_if_faulted()
@@ -1953,6 +1992,7 @@ class CryptographicAuditLedger:
                         status=NODE_STATUS_COMMITTED,
                         signature_scheme=bound_scheme,
                         dual_digest=dual_digest,
+                        capture_hash=capture_digest,
                     )
                 )
             except Exception:
@@ -1989,6 +2029,8 @@ class CryptographicAuditLedger:
                 sealed_nonce=sealed.nonce.hex() if sealed else "",
                 sealed_ciphertext=sealed.ciphertext.hex() if sealed else "",
                 shredding_version=sealed.scheme if sealed else SHRED_SCHEME_UNSEALED,
+                capture=capture_manifest,
+                capture_hash=capture_digest,
             )
             try:
                 ticket = self._persist_node(node)
@@ -2046,6 +2088,21 @@ class CryptographicAuditLedger:
                     node.prev_hash[:16],
                 )
                 return False, i
+
+            # The capture manifest is bound by the node signature. Recompute its
+            # canonical hash as well: an attacker who edits capture but leaves
+            # the stored hash and signature alone would otherwise replay a valid
+            # signature over a different manifest.
+            if node.capture_hash or node.capture is not None:
+                from aegis.core.capture import capture_hash as _capture_hash
+
+                if (
+                    not node.capture_hash
+                    or node.capture is None
+                    or _capture_hash(node.capture) != node.capture_hash
+                ):
+                    logger.error("Integrity violation: node %d capture hash mismatch", i)
+                    return False, i
 
             if self._require_strong_signing and node.is_fallback:
                 logger.error("Integrity violation: fallback signature at node %d", i)

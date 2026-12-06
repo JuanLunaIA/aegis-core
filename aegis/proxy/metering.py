@@ -161,26 +161,42 @@ class UsageOutbox:
 
     # ── write side (request path) ───────────────────────────────────────────
     def record(
-        self, request_id: str, *, tenant_id: str, model: str, provider: str, usage: Usage
+        self,
+        request_id: str,
+        *,
+        tenant_id: str,
+        model: str,
+        provider: str,
+        usage: Usage,
+        dimensions: dict[str, str] | None = None,
     ) -> bool:
         """Append one event. False when the tenant is not a reportable organisation."""
         if not _SLUG_RE.fullmatch(tenant_id or ""):
             logger.warning("usage not reported: tenant is not an organisation slug")
             return False
         inp, out, tools = usage
-        line = json.dumps(
-            {
-                "org_slug": tenant_id,
-                "request_id": request_id[:128],
-                "model": (model or "unknown")[:_MAX_MODEL],
-                "provider": (provider or "unknown")[:_MAX_PROVIDER],
-                "input_tokens": inp,
-                "output_tokens": out,
-                "tool_calls": tools,
-                "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-            },
-            separators=(",", ":"),
-        )
+        event: dict[str, object] = {
+            "org_slug": tenant_id,
+            "request_id": request_id[:128],
+            "model": (model or "unknown")[:_MAX_MODEL],
+            "provider": (provider or "unknown")[:_MAX_PROVIDER],
+            "input_tokens": inp,
+            "output_tokens": out,
+            "tool_calls": tools,
+            "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+        if dimensions:
+            actor_id = (dimensions.get("actor_id") or "").strip()
+            if actor_id:
+                event["actor_id"] = actor_id[:128]
+            actor_kind = (dimensions.get("actor_kind") or "").strip().lower()
+            if actor_kind in {"human", "bot", "service", "unknown"}:
+                event["actor_kind"] = actor_kind
+            for key, limit in (("use_case", 80), ("sector", 80), ("trace_id", 128)):
+                value = (dimensions.get(key) or "").strip()
+                if value:
+                    event[key] = value[:limit]
+        line = json.dumps(event, separators=(",", ":"))
         data = line + "\n"
         # write+flush only, into the page cache: the flusher fsyncs the segment
         # it takes (outside this lock), so a process crash loses nothing and a
