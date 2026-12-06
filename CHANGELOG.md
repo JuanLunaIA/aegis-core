@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Per-call capture manifest: attachments (content-addressed), skills, MCP URL/transport/API-key
+  fingerprint, tool calls, observable reasoning, actor/use/trace and optional sender signature.
+- `CaptureSpool` keeps attachment writes on a pre-opened fd so the seccomp request path never opens
+  a new file; `tools/extract_capture_attachments.py` materialises the blobs by SHA-256.
+- The capture hash is bound by the signed node; integrity verification recomputes it.
+- `AEGIS_REQUIRE_SENDER_SIGNATURE=true` makes a valid sender Ed25519 signature mandatory.
+- Cloud usage events can carry optional sector, use-case, actor-kind, actor-hash and trace
+  dimensions for tenant analytics.
+
 ## 1.0.0 — 2026-12-06
 
 Initial Apache-2.0 release of **Aegis Core**, the standalone evidence gateway.
