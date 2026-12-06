@@ -36,7 +36,7 @@ commercial licence.
 ## Quickstart — Docker
 
 ```bash
-git clone <this-repository> aegis-core
+git clone https://github.com/JuanLunaIA/aegis-core.git aegis-core
 cd aegis-core
 cp .env.example .env
 # Set at least:
