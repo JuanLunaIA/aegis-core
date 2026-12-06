@@ -1,0 +1,197 @@
+# Copyright (c) 2026 Juan Luna. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+# Licensed under the Apache License 2.0; see LICENSE and NOTICE.
+[package]
+name = "aegis_rust"
+version = "1.0.0"
+edition = "2021"
+description = "Tier-4 Rust core: zero-copy forwarder, Aho-Corasick WAF, BLAKE3 audit chain, mmap WAL, lock-free rate limiter & session store, ML-DSA PQC signing"
+license = "Apache-2.0"
+authors = ["Juan Luna <juan.c.luna04@gmail.com>"]
+
+[features]
+# Enable when building as a Python extension (.so/.pyd).
+# maturin enables pyo3/extension-module explicitly via `[tool.maturin] features`
+# in pyproject.toml, so it must NOT be a default feature here: a default
+# extension-module would also apply to `cargo test`, which then omits the
+# libpython link and fails with undefined Py* symbols. Keeping it out of
+# `default` lets the test binary link libpython normally, while production
+# wheels still get extension-module from maturin (and the CI
+# `--features extension-module`).
+# RustCrypto ML-DSA is the only signing backend. PQClean was removed after
+# RUSTSEC-2026-0586: its default AVX2 verifier accepts non-conforming signatures
+# and upstream has published no fixed release. The compatibility fixtures under
+# tests/fixtures/pqclean-mldsa65 keep pre-migration identities and signatures
+# verifiable without retaining the vulnerable implementation in the lockfile.
+default = ["pure-rust-pqc"]
+extension-module = ["pyo3/extension-module"]
+embedded = []  # Strip non-essential components for edge/OT deployment
+pure-rust-pqc = ["dep:ml-dsa", "dep:rand_core", "dep:getrandom"]
+full = ["extension-module"]  # All features
+# Zero-knowledge inclusion proofs over Spartan. Off by default: it adds 66
+# crates to the normal dependency graph (160 -> 226, measured with
+# `cargo tree --edges normal`), and a capability most deployments never enable
+# must not widen the default build's dependency surface. Transparent setup —
+# there is no ceremony whose compromise would allow forged proofs, which is why
+# this proving system was chosen over a Groth16-style one.
+#
+# Enabling it also REINTRODUCES `block-buffer 0.10.4`, which the `sha2 = "0.11"`
+# migration below deliberately removed. `spartan2` pins the `digest 0.10` line
+# (through `halo2curves`, `sha2 0.10` and `sha3 0.10`), and that line carries the
+# 0.10.4 buffer. The removal recorded below therefore holds for the default build
+# and NOT for a `zk-spartan` build; an operator enabling this feature is choosing
+# to take that crate back. It is stated here rather than discovered from a lock
+# diff, and the Miri PoCs under `CLM-085` remain the record of what is at stake.
+zk-spartan = ["dep:spartan2", "dep:bellpepper-core", "dep:bellpepper", "dep:ff", "dep:bincode"]
+
+[lib]
+name = "aegis_rust"
+crate-type = ["cdylib", "rlib"]
+
+[lints.rust]
+# `kani` is set by the Kani model checker, not by cargo. Declaring it here keeps
+# `cargo clippy -- -D warnings` from rejecting the `#[cfg(kani)]` proof module,
+# while an actual typo in a cfg name is still caught.
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+# The crate has exactly one inherent unsafe call — `MmapMut::map_mut` in
+# `RustWal::open`, which carries its own `#[allow]` and its safety argument —
+# and had two hand-written auto-trait impls until AUD-24 / AF-091 removed them.
+# Denying `unsafe_code` makes the next unsafe site an explicit, reviewable
+# decision instead of a lint that fired nowhere.
+unsafe_code = "deny"
+
+[dependencies]
+# Python bindings
+pyo3 = { version = "0.30", features = ["abi3-py311"] }
+
+# Async runtime — powers connection-pooled HTTP forwarder
+tokio = { version = "1", features = ["full"] }
+
+# Async HTTP client with persistent connection pool (replaces reqwest::blocking).
+# `hickory-dns` replaces the default getaddrinfo resolver (which runs on Tokio's
+# blocking thread pool, spawning threads via clone() on demand) with a fully
+# async resolver. This is REQUIRED for seccomp compatibility: it ensures the
+# only OS threads are the fixed Tokio worker pool (warmed before the seccomp
+# filter is applied), so clone()/clone3() can stay forbidden at steady state.
+# `native-tls-vendored` keeps the native-tls backend (SChannel on Windows,
+# Secure Transport on macOS, OpenSSL on Linux) — preserving TLS/mTLS client
+# identity semantics — but statically links a from-source OpenSSL on Linux
+# instead of dynamically linking the host's libssl/libcrypto. This is what
+# makes the released wheels self-contained and cross-compilable for the full
+# validated release matrix (x86_64 glibc; x86_64, aarch64, and armv7 musl;
+# macOS and Windows). The aarch64 glibc wheel remains blocked by the upstream
+# pqcrypto-internals cross-toolchain requirement documented in release CI.
+reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "native-tls", "native-tls-vendored", "http2", "hickory-dns"] }
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Fast multi-pattern WAF (SIMD Aho-Corasick — replaces Python re module)
+aho-corasick = { version = "1", features = ["std"] }
+
+# BLAKE3 hashing — ~4 GB/s SIMD vs ~350 MB/s SHA-256
+blake3 = "1"
+
+# Lock-free MPSC ring buffer for audit events
+crossbeam-queue = "0.3"
+
+# Sharded concurrent hash map — replaces OrderedDict + RLock
+dashmap = "6"
+
+# Memory-mapped WAL — replaces line-delimited JSON + os.fsync()
+memmap2 = "0.9"
+
+# CRC32 for WAL frame integrity
+crc32fast = "1"
+
+# Low-contention Mutex for mmap WAL writes
+parking_lot = "0.12"
+
+# Post-quantum signing (ML-DSA-65 / FIPS 204), using RustCrypto only.
+ml-dsa = { version = "0.1", optional = true }
+rand_core = { version = "0.10", optional = true }
+getrandom = { version = "0.4", optional = true }
+
+# Zero-knowledge inclusion proofs, behind `zk-spartan`. Optional for the same
+# reason the pure-Rust ML-DSA backend is: enabling it adds 66 crates to the
+# graph, and the default build's dependency surface — and the `cargo audit`
+# posture that goes with it — must not change for a capability most deployments
+# never turn on. See the `zk-spartan` feature above for the measurement and for
+# the `block-buffer 0.10.4` reintroduction that comes with it.
+#
+# `spartan2` rather than `spartan`: the two are different crates. `spartan2` is
+# the bellpepper-based successor, and it is the one that exposes an R1CS circuit
+# through `bellpepper_core::ConstraintSystem`. It also separates `spartan`
+# (documented in its own source as "Spartan **without** zero-knowledge") from
+# `spartan_zk`; only the latter is used here, because a succinct proof that is
+# not zero-knowledge would not support the claim this circuit exists to make.
+spartan2 = { version = "0.9", optional = true }
+bellpepper-core = { version = "0.4", optional = true }
+# The gadget library on top of `bellpepper-core`, for its SHA-256 circuit.
+# `bellpepper-core` supplies only the `ConstraintSystem` traits; the gadgets
+# live here. It costs nothing extra to take: its three dependencies
+# (`bellpepper-core`, `byteorder`, `ff`) are already in the `zk-spartan` graph
+# via `spartan2`, so the 66-crate figure above is unchanged by it.
+#
+# SHA-256 rather than a SNARK-friendly hash: the circuit has to agree with the
+# MMR that already exists, and that MMR is SHA-256 (`aegis/core/mmr.py`,
+# `src/mmr.rs`). Choosing Poseidon here would mean a proof about a different
+# tree than the one the gateway commits to.
+bellpepper = { version = "0.4", optional = true }
+# Field arithmetic for packing the root digest into public inputs, and the proof
+# wire format. Both are already in the `zk-spartan` graph via `spartan2`, so
+# declaring them directly costs 0 additional crates — verified with
+# `cargo tree --edges normal --features zk-spartan` before and after.
+ff = { version = "0.13", optional = true }
+bincode = { version = "1.3", optional = true }
+
+# Legacy crypto (retained for backward compat + HMAC signing).
+#
+# The 0.11 digest line is what drops `block-buffer 0.10.4` from the default
+# tree: the 0.10 line pins it transitively through `digest 0.10`, and it is the
+# buffer sitting under every SHA-256 and HMAC call on the evidence path. The
+# removal is scoped to the default build — the optional `zk-spartan` feature
+# brings `digest 0.10` back through `spartan2`, as the feature's own comment
+# records. SHA-256 is
+# defined by FIPS 180-4, not by a crate version, so the migration must be
+# byte-identical; the FIPS 180-4 and RFC 4231 vector tests in `src/ledger.rs`
+# and `tests/test_mmr_parity.py` are what hold that.
+sha2 = "0.11"
+hmac = "0.13"
+hex = "0.4"
+zeroize = { version = "1", features = ["derive"] }
+
+# HTTP types for response construction
+http = "1"
+
+[dev-dependencies]
+# Test-only, and deliberately the same version Cargo already resolves for the
+# digest stack, so `tests/block_buffer_panic_safety.rs` exercises the buffer
+# this crate actually links rather than a second copy. See that file for why
+# a transitive dependency is worth a direct test.
+block-buffer = "0.12"
+tokio = { version = "1", features = ["rt", "macros", "rt-multi-thread"] }
+wiremock = "0.6"
+tempfile = "3"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+overflow-checks = true
+strip = "debuginfo"
+
+[profile.release.build-override]
+opt-level = 3
+strip = true
+
+[profile.embedded]
+inherits = "release"
+opt-level = "z"        # Optimize for size
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true           # Strip all symbols for minimum size
+overflow-checks = false  # Disable for size (safety still via seccomp)

@@ -1,0 +1,289 @@
+# Default values for aegis-core Helm chart.
+# Override with: helm install aegis . -f my-values.yaml
+
+replicaCount: 2
+
+# ── Service account ───────────────────────────────────────────────────────────
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+  automountServiceAccountToken: false
+
+image:
+  repository: ghcr.io/juanlunaia/aegis-core
+  pullPolicy: IfNotPresent
+  tag: "v1.0.0"
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# ── Aegis configuration ───────────────────────────────────────────────────────
+aegis:
+  # URL of the upstream LLM backend; validated as absolute HTTP(S) without userinfo.
+  backendUrl: "https://api.openai.com"
+  # Production runtime invariants; do not override for governed traffic.
+  securityEnforcementMode: "strict"
+  requireDurableEvidence: "true"
+  requireLsm: "true"
+  requireSeccomp: "true"
+  maxRequestBodyBytes: "1048576"
+  analysisQueueSize: "2048"
+  analysisWorkerCount: "2"
+  analysisSampleRate: "1.0"
+  analysisTimeoutSeconds: "5.0"
+  # External Redis is not installed by this chart. The named endpoint must be
+  # supplied and accepted by the target deployment before governed traffic.
+  rateLimitBackend: "redis"
+  redisUrl: "redis://redis:6379"
+  # Optional {name, key} of a Secret holding the Redis password, exposed as
+  # REDIS_PASSWORD; reference it in redisUrl as redis://:$(REDIS_PASSWORD)@host:6379/0
+  redisPasswordSecret: {}
+  # Caller-supplied Secret containing AEGIS_BACKEND_API_KEY and AEGIS_API_KEYS.
+  # Create with: kubectl create secret generic aegis-keys \
+  #   --from-literal=AEGIS_BACKEND_API_KEY=sk-... \
+  #   --from-literal=AEGIS_API_KEYS=sk-aegis-1,sk-aegis-2 \
+  #   --from-literal=AEGIS_AUDIT_API_KEYS=sk-audit-1
+  existingSecret: "aegis-keys"
+  # Key within existingSecret holding AEGIS_SIGNING_KEY (HMAC-SHA256 audit signing)
+  signingKeySecretKey: "AEGIS_SIGNING_KEY"
+  forceLogprobs: "true"
+  logLevel: "INFO"
+  klAlertThreshold: "2.0"
+  jsAlertThreshold: "0.5"
+  entropyAlertThresholdBits: "1.0"
+  webhookUrl: ""
+  # Must stay "1". AEGIS_WORKERS forks that many uvicorn processes inside one
+  # pod, and every one of them opens this pod's AEGIS_WAL_PATH. Two writers on
+  # one WAL path fork the evidence chain, so the ledger takes a POSIX advisory
+  # lock and any worker past the first fails closed at startup. Scale with
+  # replicaCount instead: each StatefulSet replica gets its own WAL volume.
+  workers: "1"
+  phiDeidentify: "false"
+  wafSessionWindow: "10"
+  wafSessionCumulativeThreshold: "2.0"
+  wafSessionCrescendoTurns: "3"
+
+# ── Cross-replica reconciliation (gossip) ─────────────────────────────────────
+# Off by default. This reconciles the Causal-Merkle CRDT accumulator, which is
+# SEPARATE from the audit ledger: enabling it changes nothing about what each
+# replica's WAL records or what a receipt proves, and it is not consensus.
+#
+# Rendered onto the StatefulSet rather than a DaemonSet, deliberately. A
+# DaemonSet has no volumeClaimTemplates, so it cannot give each replica its own
+# WAL claim — the single-writer property the whole chart is built around. The
+# StatefulSet plus the headless Service already provides exactly what a gossip
+# mesh needs and a DaemonSet does not: a stable, per-replica DNS name that a
+# certificate can be issued for and a peer list can be written against.
+#
+# Peers are static; there is no membership protocol. With replicaCount N the
+# list is every ordinal but this pod's own, which peerTemplate expands.
+gossip:
+  enabled: false
+  # Seconds between anti-entropy rounds. A converged cluster exchanges only a
+  # root digest per peer per round.
+  intervalSeconds: "5"
+  # Port for the gossip listener. Separate from the gateway's 8080 so that
+  # customer traffic and replica traffic never share a listener.
+  port: 9443
+  # Mounted PEM material. The mesh requires mutual TLS and offers no way to
+  # disable verification: a peer supplies leaves that enter every replica's
+  # accumulator, so authenticating peers IS the security boundary.
+  tls:
+    # Secret holding tls.crt, tls.key and ca.crt for this replica.
+    secretName: ""
+    mountPath: /etc/aegis/gossip
+
+# ── Multi-replica operation (aegis.core.ha) ───────────────────────────────────
+# "single" (default): every replica writes its own chain; nothing coordinates.
+# "active_active": every replica still writes its own chain (its pod name is its
+#   chain id) under a Redis writer lease, and every committed node is appended
+#   to one shared, hash-linked global sequence in PostgreSQL.
+# "active_passive": all replicas share ONE chain and ONE WAL; only the lease
+#   holder serves, the others stand by (Ready=false) and take over on loss.
+#   Requires a ReadWriteMany claim (sharedClaim) that every replica mounts, and
+#   renders podManagementPolicy=Parallel with updateStrategy=OnDelete, because a
+#   standby is never Ready and would stall an ordered rolling update. Roll it by
+#   deleting the standby pods first, then the holder.
+# Redis (aegis.redisUrl) holds the lease; strict mode already requires it.
+ha:
+  mode: "single"
+  # active_passive: the shared chain's id (required). active_active: leave empty
+  # to use the pod name.
+  chainId: ""
+  leaseTtlSeconds: "15"
+  standbyPollSeconds: "2"
+  maxSequencingLagSeconds: "30"
+  # {name, key} of a Secret holding the postgresql:// DSN of the global sequence
+  # store. Required for active_active; optional for active_passive (adds the
+  # storage-side epoch fence).
+  sequencerUrlSecret: {}
+  # active_passive only: name of an existing ReadWriteMany PVC for the shared WAL.
+  sharedClaim: ""
+
+# ── WAL persistence ───────────────────────────────────────────────────────────
+# Rendered as the StatefulSet's volumeClaimTemplates, so each replica gets its
+# own claim and therefore its own WAL path. ReadWriteOnce is correct and
+# deliberate here: a shared volume would put every replica on one WAL path.
+persistence:
+  enabled: true
+  storageClass: ""          # "" = cluster default
+  accessMode: ReadWriteOnce
+  size: 20Gi
+  mountPath: /data
+
+# ── Service ───────────────────────────────────────────────────────────────────
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+  annotations: {}
+
+# ── Ingress ───────────────────────────────────────────────────────────────────
+# No Ingress template is shipped: expose the Service through the cluster's own
+# Gateway API or ingress controller and set networkPolicy.ingressFrom to its pods
+# (deploy/azure/aks/gateway.yaml is a worked example).
+
+# ── Resources ─────────────────────────────────────────────────────────────────
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: 2000m
+    memory: 2Gi
+
+# ── Autoscaling ───────────────────────────────────────────────────────────────
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+# ── Security context ──────────────────────────────────────────────────────────
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+# ── Probes ────────────────────────────────────────────────────────────────────
+livenessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+  initialDelaySeconds: 10
+  periodSeconds: 30
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+readinessProbe:
+  httpGet:
+    path: /ready
+    port: 8080
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# ── Pod disruption budget ─────────────────────────────────────────────────────
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+# ── Topology spread scheduling ────────────────────────────────────────────────
+# Request distribution across availability zones and nodes. Set to [] to disable.
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: topology.kubernetes.io/zone
+    whenUnsatisfiable: DoNotSchedule
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: DoNotSchedule
+
+# Extra pod volumes/mounts, e.g. a Secrets Store CSI volume that syncs
+# the aegis.existingSecret Kubernetes Secret from a cloud key vault.
+extraVolumes: []
+extraVolumeMounts: []
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# ── Network policy ────────────────────────────────────────────────────────────
+# Default-deny ingress and egress around the gateway pods. Enforced only where
+# the cluster CNI implements NetworkPolicy; confirm enforcement on the target
+# rather than assuming it.
+#
+# ingressFrom and egressTo are intentionally empty: the chart cannot know the
+# operator's ingress controller, Redis, SIEM or upstream endpoints, and a
+# guessed default would silently widen the policy. With both unset the gateway
+# can resolve DNS and nothing else, which fails closed — populate them before
+# sending traffic. Each entry is a NetworkPolicyPeer / NetworkPolicyEgressRule.
+networkPolicy:
+  enabled: true
+
+  # e.g.
+  #   - namespaceSelector:
+  #       matchLabels:
+  #         kubernetes.io/metadata.name: ingress-nginx
+  ingressFrom: []
+
+  # e.g.
+  #   - to:
+  #       - podSelector:
+  #           matchLabels:
+  #             app.kubernetes.io/name: redis
+  #     ports:
+  #       - protocol: TCP
+  #         port: 6379
+  egressTo: []
+
+  # Cluster DNS resolver. namespaceSelector and podSelector sit in the SAME
+  # list entry, so they AND together and this reaches only resolver pods —
+  # a namespaceSelector alone would permit port 53 to every pod in
+  # kube-system, including a compromised one listening on that port.
+  #
+  # k8s-app: kube-dns is the label CoreDNS keeps for kube-dns compatibility
+  # and matches a standard install, but distributions differ. Verify with
+  #   kubectl -n kube-system get pods --show-labels | grep -i dns
+  # and override this list if the resolver is elsewhere or labelled
+  # differently — a selector that matches nothing denies DNS outright, which
+  # fails closed but will look like a name-resolution outage.
+  dnsTo:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+
+# ── Prometheus SLO burn-rate alerting ─────────────────────────────────────────
+# Requires the Prometheus Operator (kube-prometheus-stack or standalone).
+# Generates a PrometheusRule CRD with 8 alerts (4 windows × 2 SLOs).
+prometheus:
+  sloAlerting:
+    enabled: false
+    evaluationInterval: "30s"
+    runbookBaseUrl: "https://github.com/JuanLunaIA/aegis-core/blob/main/docs/runbooks"
+    additionalLabels: {}
+
+    # Availability SLO: 99.9% of requests return non-5xx status
+    availability:
+      sloTarget: 0.999
+      errorBudgetFraction: 0.001   # 1 - sloTarget
+
+    # Latency SLO: 99% of requests complete in < 500ms (end-to-end)
+    latency:
+      sloTarget: 0.990
+      errorBudgetFraction: 0.010   # 1 - sloTarget

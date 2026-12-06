@@ -1,0 +1,10 @@
+# Copyright (c) 2026 Juan Luna. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+# Licensed under the Apache License 2.0; see LICENSE and NOTICE.
+#
+# No RustSec advisory is suppressed. The PQClean dependency family and its
+# historical allowances were removed after RUSTSEC-2026-0586; reintroducing
+# those crates must fail the audit rather than inherit a stale exception.
+
+[advisories]
+ignore = []

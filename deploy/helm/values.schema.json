@@ -1,0 +1,196 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "pullPolicy",
+        "tag"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pullPolicy": {
+          "type": "string",
+          "enum": [
+            "Always",
+            "IfNotPresent",
+            "Never"
+          ]
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1,
+          "not": {
+            "pattern": "^[lL][aA][tT][eE][sS][tT]$"
+          }
+        }
+      }
+    },
+    "podSecurityContext": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "runAsNonRoot": {
+          "const": true
+        },
+        "runAsUser": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "runAsGroup": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fsGroup": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seccompProfile": {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "const": "RuntimeDefault"
+            }
+          }
+        }
+      }
+    },
+    "containerSecurityContext": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "allowPrivilegeEscalation": {
+          "const": false
+        },
+        "readOnlyRootFilesystem": {
+          "const": true
+        },
+        "capabilities": {
+          "type": "object",
+          "required": [
+            "drop"
+          ],
+          "properties": {
+            "drop": {
+              "type": "array",
+              "contains": {
+                "const": "ALL"
+              }
+            }
+          }
+        }
+      }
+    },
+    "aegis": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "existingSecret": {
+          "type": "string"
+        },
+        "rateLimitBackend": {
+          "type": "string",
+          "enum": [
+            "memory",
+            "redis"
+          ]
+        },
+        "redisUrl": {
+          "type": "string"
+        },
+        "workers": {
+          "description": "AEGIS_WORKERS forks this many uvicorn processes inside one pod, and each opens the same AEGIS_WAL_PATH. Two writers fork the evidence chain, so the ledger takes an advisory lock and any worker past the first fails closed at startup. Scale with replicaCount, which gives each StatefulSet replica its own WAL volume.",
+          "type": "string",
+          "const": "1"
+        }
+      }
+    },
+    "persistence": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "accessMode": {
+          "description": "Rendered per replica via volumeClaimTemplates. A shared-write mode would put every replica on one WAL path.",
+          "type": "string",
+          "enum": [
+            "ReadWriteOnce",
+            "ReadWriteOncePod"
+          ]
+        }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "ingressFrom": {
+          "type": "array"
+        },
+        "egressTo": {
+          "type": "array"
+        },
+        "dnsTo": {
+          "type": "array",
+          "minItems": 1
+        }
+      }
+    },
+    "ha": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "single",
+            "active_active",
+            "active_passive"
+          ]
+        },
+        "chainId": {
+          "type": "string",
+          "pattern": "^[^|\\r\\n]*$"
+        },
+        "leaseTtlSeconds": {
+          "type": "string"
+        },
+        "standbyPollSeconds": {
+          "type": "string"
+        },
+        "maxSequencingLagSeconds": {
+          "type": "string"
+        },
+        "sequencerUrlSecret": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "sharedClaim": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

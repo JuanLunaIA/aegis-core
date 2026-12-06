@@ -1,0 +1,21 @@
+# Copyright (c) 2026 Juan Luna. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+# Licensed under the Apache License 2.0; see LICENSE and NOTICE.
+[build-system]
+requires = ["maturin>=1.5,<2"]
+build-backend = "maturin"
+
+[project]
+name = "aegis-rust"
+version = "1.0.0"
+description = "Rust acceleration extension for AEGIS Latent Core (import as aegis_rust)"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+classifiers = [
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: Implementation :: CPython",
+]
+
+[tool.maturin]
+features = ["pyo3/extension-module"]
+module-name = "aegis_rust"

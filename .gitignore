@@ -1,0 +1,87 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.so
+.pytest_cache/
+.mypy_cache/
+.hypothesis/
+.coverage
+.coverage.*
+htmlcov/
+
+# Node.js and Next.js generated state
+node_modules/
+.next/
+*.tsbuildinfo
+coverage/
+coverage.json
+
+# Virtual environments and local package builds
+.venv/
+.wheel-smoke/
+venv/
+env/
+dist/
+build/
+*.egg-info/
+
+# Rust and formal-tool build caches
+aegis_rust_v2/target/
+connectors/envoy-wasm/target/
+.tools/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Logs and local runtime state
+*.log
+*.pid
+*.sqlite
+*.sqlite3
+*.wal
+*.wal.jsonl
+*.rwal
+# Peak-set checkpoints written beside a WAL. Regenerated from the WAL on demand
+# and never authoritative, so they are build output, not evidence.
+*.mmr.state
+*.mmr.state.tmp
+/tmp/
+
+# IDE and agent-local files
+CLAUDE.local.md
+.claude/worktrees/
+.vscode/
+.idea/
+*.swp
+*.swo
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Generated local reports and visualizer outputs
+tools/forensic/report.json
+tools/visualizer/summary.json
+tools/visualizer/gallery/
+
+# Fuzzing corpora are regenerable inputs, not reviewable source. The findings
+# they produced live in tests/redteam/ as regression tests and in
+# evidence/fuzz/*/README.md as narrative; the raw seeds do not need to travel.
+evidence/fuzz/*/*_corpus/
+
+# Generated Azure kits
+aegis-azure-kits/
+
+# Contact data stays out of the repository (tools/validation/brevo_export.py)
+contacts_private*.csv
+brevo_import*.csv
+
+# Local agent-tool telemetry; never versioned
+.cto-toolkit/
