@@ -134,7 +134,7 @@ dev = [
     # exercising the adapter. Declared here for the same reason as pyarrow
     # above: the gate must run the code, not report it green while skipping it.
     # The SDK package itself is installed with `pip install -e sdk/python`.
-    "openai>=3.35",
+    "openai>=3.63.0",
     "anthropic>=1.17",
     "llama-index-core>=0.14",
 ]
