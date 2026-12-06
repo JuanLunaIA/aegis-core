@@ -76,7 +76,7 @@ ldap = ["ldap3>=2.9.1"]
 oidc = ["PyJWT[crypto]>=2.10.1,<3"]
 # ── Provider extras (no extra Python deps needed — all HTTP-based) ───────────
 # Install the relevant SDK for SDK-based integration (optional convenience).
-anthropic-sdk = ["anthropic>=0.25.0"]
+anthropic-sdk = ["anthropic>=2.17.0"]
 google-sdk    = ["google-generativeai>=0.7.0"]
 # ── ML / inference extras ────────────────────────────────────────────────────
 gpu   = ["torch>=2.0.0"]
@@ -135,7 +135,7 @@ dev = [
     # above: the gate must run the code, not report it green while skipping it.
     # The SDK package itself is installed with `pip install -e sdk/python`.
     "openai>=3.35",
-    "anthropic>=1.17",
+    "anthropic>=2.17.0",
     "llama-index-core>=0.14",
 ]
 # ── Full install (all optional runtime extras) ───────────────────────────────
