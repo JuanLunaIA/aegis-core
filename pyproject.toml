@@ -122,7 +122,7 @@ dev = [
     # tests/test_optional_backend_declarations.py). Declared here as well as in
     # the lakehouse extra so the suite that CI runs actually executes them,
     # rather than reporting the connector green while never importing it.
-    "pyarrow>=16.0.0",
+    "pyarrow>=26.0.1",
     # Same rule, and the same reason: `prometheus-client` gates `pytest.skip`
     # calls in tests/test_observability.py, both tests/security/test_*_metric.py
     # and tests/compat/test_public_api_compat.py — including the end-to-end
