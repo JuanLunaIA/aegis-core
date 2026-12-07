@@ -4,7 +4,6 @@
 import multiprocessing
 
 import uvicorn
-
 from tools.visualizer.app import app
 
 if __name__ == "__main__":
