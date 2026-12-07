@@ -266,10 +266,6 @@ class TestPythonSurface:
         assert parameters[:3] == ["leaf_hash", "proof", "trusted_root"]
 
 
-
-
-
-
 class TestRustFfiSurface:
     def test_every_v412_export_is_still_present(self) -> None:
         try:

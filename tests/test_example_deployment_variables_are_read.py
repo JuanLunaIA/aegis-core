@@ -52,8 +52,6 @@ def test_every_variable_a_deployment_example_sets_has_a_reader(source: str) -> N
     assert not unread, f"{source} sets variables nothing reads: {unread}"
 
 
-
-
 BASE = {"backend_api_key": "sk-test", "backend_url": "http://mock-upstream"}
 
 

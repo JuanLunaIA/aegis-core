@@ -34,5 +34,6 @@ def test_spool_append_is_ordered_and_reopenable(tmp_path) -> None:
 
     raw = spool_path.read_bytes()
     assert raw.startswith(CaptureSpool.MAGIC)
-    assert first in raw and second in raw
+    assert first in raw
+    assert second in raw
     assert b"third" in raw

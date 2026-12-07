@@ -77,8 +77,6 @@ class TestDeclaredOptionalBackendsAreReachable:
         assert _distributions(extra), f"extra {extra!r} declares no distributions"
 
 
-
-
 # Offline-installable distributions are the ones the dev extra must carry, since
 # the dev extra is what CI installs. These two are deliberately not: their suites
 # are real-server integration tests that need a live endpoint, so installing the

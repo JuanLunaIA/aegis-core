@@ -19,12 +19,9 @@ without installing anything.
 
 from __future__ import annotations
 
-import json
 import re
 import tomllib
 from pathlib import Path
-
-import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -98,9 +95,3 @@ class TestTheMlStackStaysOutOfTheCore:
         for group in extras.values():
             declared |= _requirement_names(group)
         assert "torch" in declared, "the gpu/hf/vllm extras should still offer torch"
-
-
-
-
-
-

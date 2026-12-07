@@ -148,5 +148,3 @@ def test_security_events_write_is_granted_only_where_sarif_is_uploaded(path: Pat
             assert not effective, (
                 f"{path.name}: job '{name}' holds 'security-events: write' but uploads no SARIF"
             )
-
-
