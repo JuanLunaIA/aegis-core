@@ -9,6 +9,43 @@ Merkle Mountain Range inclusion proof that a third party verifies offline.
 This repository is the standalone gateway. It has no dependency on a hosted control plane or on a
 commercial licence.
 
+**Release identity:** `aegis-core` `1.0.0` · Apache-2.0 · Python 3.11+.
+The PyPI name `aegis-core` is owned by an unrelated project; install this
+repository from the Git tag or a locally built wheel, never by assuming
+`pip install aegis-core` resolves here.
+
+## Install
+
+```bash
+# Reproducible source install from the release tag
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install "git+https://github.com/JuanLunaIA/aegis-core.git@v1.0.0"
+python -m pip check
+
+# Or build and install a local wheel
+python -m build --wheel
+python -m pip install dist/aegis_core-1.0.0-py3-none-any.whl
+```
+
+For a hash-pinned checkout, install `requirements.lock` first and then
+`pip install --no-deps -e .`; the deployment guide has the exact sequence.
+
+## Deploy
+
+Use the standalone [`deploy/README.md`](deploy/README.md) for the complete
+pip, wheel, Docker, Compose and Helm path. The container is built from this
+repository as `ghcr.io/juanlunaia/aegis-core:1.0.0`; the legacy
+`aegis-latent-core` repository and image are not deployment inputs.
+
+```bash
+python -m pip check
+aegis-server --help
+docker build -f deploy/docker/Dockerfile -t ghcr.io/juanlunaia/aegis-core:1.0.0 .
+```
+
+
 ## What it does
 
 - OpenAI-compatible surface: `POST /v1/chat/completions`, `/v1/messages`, `/v1/completions`.
