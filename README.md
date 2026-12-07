@@ -153,6 +153,7 @@ the three-case test (genuine, altered byte, wrong root).
 - `docs/DEVELOPER_QUICKSTART.md`
 - `docs/PROVE_IT.md`
 - `docs/BOUNDARIES.md`
+- `docs/operations/TEST_ENVIRONMENT.md` — optional suites and exact environment gates
 
 ## Development
 
