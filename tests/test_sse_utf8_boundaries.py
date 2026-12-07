@@ -32,6 +32,7 @@ from aegis.proxy.forwarder import _iter_bounded_lines
 # Two-, three- and four-byte characters, plus an astral-plane emoji that is a
 # surrogate pair in UTF-16 and four bytes in UTF-8.
 MULTIBYTE_TEXT = "café — naïve 日本語 🜲 🙂 Ωμέγα ñ"
+SPLIT_LIMIT = len(f"data: {MULTIBYTE_TEXT}\n".encode())
 
 
 class _ChunkedResponse:
@@ -63,12 +64,10 @@ def test_newline_never_occurs_inside_a_multibyte_character() -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("split_at", range(1, len(MULTIBYTE_TEXT.encode("utf-8")) + 20))
+@pytest.mark.parametrize("split_at", range(1, SPLIT_LIMIT))
 async def test_multibyte_text_survives_a_split_at_every_byte_offset(split_at: int) -> None:
     """Splitting the transport anywhere must not corrupt a character."""
     payload = f"data: {MULTIBYTE_TEXT}\n".encode()
-    if split_at >= len(payload):
-        pytest.skip("split point beyond the payload")
     lines = await _collect(payload, split_at)
     assert lines == [f"data: {MULTIBYTE_TEXT}"]
     assert "�" not in lines[0]

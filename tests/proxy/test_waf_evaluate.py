@@ -76,8 +76,11 @@ def test_waf_evaluation_returns_real_block_verdict_without_echoing_prompt(waf_cl
     assert response.status_code == 200
     verdict = response.json()
     assert verdict["allowed"] is False
-    assert verdict["score"] == pytest.approx(0.4)
-    assert "Layer-1" in verdict["reason"]
+    # The Python Layer-1 path reports 0.4 for one match; the optional Rust
+    # Aho-Corasick pre-filter short-circuits with a hard-block score of 1.0.
+    # Both are blocking verdicts and must remain distinguishable in the reason.
+    assert verdict["score"] >= 0.4
+    assert "Layer-1" in verdict["reason"] or "Rust-WAF" in verdict["reason"]
     assert verdict["provider_forwarded"] is False
     assert verdict["evidence_persisted"] is False
     assert prompt not in response.text
