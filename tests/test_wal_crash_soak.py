@@ -25,6 +25,7 @@ def test_killed_committer_loses_no_acknowledged_commit(tmp_path: Path):
             "--rounds", "3", "--wal", str(tmp_path / "wal.jsonl"), "--json", str(report),
         ],
         capture_output=True, text=True, cwd=ROOT, timeout=180,
+        env={**os.environ, "PYTHONPATH": str(ROOT)},
     )  # fmt: skip
     assert result.returncode == 0, result.stdout[-1500:]
     data = json.loads(report.read_text(encoding="utf-8"))

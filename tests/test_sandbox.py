@@ -6,9 +6,12 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from aegis.core.sandbox import LandlockManager, SandboxState, SeccompFilter
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 class TestSeccompFilterInit:
@@ -109,7 +112,7 @@ class TestSeccompFilterApplySubprocess:
         # Include PYTHONPATH setup in the subprocess to ensure aegis module is found
         script.write_text(
             "import sys\n"
-            "sys.path.insert(0, '/workspace')\n"
+            f"sys.path.insert(0, {str(ROOT)!r})\n"
             "from unittest.mock import MagicMock, patch\n"
             "from aegis.core.sandbox import SeccompFilter\n"
             "sf = SeccompFilter([0, 1])\n"
@@ -123,6 +126,7 @@ class TestSeccompFilterApplySubprocess:
         )
         result = subprocess.run(  # noqa: S603
             [sys.executable, str(script)],
+            cwd=ROOT,
             capture_output=True,
             text=True,
             timeout=15,
