@@ -205,7 +205,7 @@ ignore_missing_imports = true
 
 # Modules that soft-import an optional dependency inside try/except and fall
 # back when it is absent: the native `aegis_rust` extension (built only when
-# maturin runs), `torch`, `httpx`, `cachetools`, `elftools` and `Kyber1024`.
+# maturin runs), `torch`, `httpx`, `cachetools`, `elftools` and `ML_KEM_1024`.
 #
 # Their `# type: ignore[import]` comments are load-bearing when the dependency
 # is missing and redundant when it is installed, so `warn_unused_ignores`

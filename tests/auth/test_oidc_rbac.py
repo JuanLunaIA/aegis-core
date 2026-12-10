@@ -182,3 +182,38 @@ def test_pyjwt_is_lazy_and_dependency_error_is_actionable(monkeypatch: pytest.Mo
     monkeypatch.setattr(builtins, "__import__", reject_jwt)
     with pytest.raises(OIDCDependencyError, match=r"pip install.*PyJWT"):
         _load_pyjwt()
+
+
+@pytest.mark.asyncio
+async def test_invalid_signature_never_triggers_a_jwks_refresh() -> None:
+    _, jwk = key_material("key-1")
+    attacker, _ = key_material("attacker")
+    transport = Transport([{"keys": [jwk]}])
+    manager = OIDCManager(OIDCConfig(ISSUER, AUDIENCE), transport, clock=lambda: NOW)
+
+    with pytest.raises(OIDCAuthenticationError, match="signature or claims are invalid"):
+        await manager.authenticate(token(attacker, "key-1"))
+
+    assert transport.calls == [ISSUER]
+
+
+@pytest.mark.asyncio
+async def test_unknown_kid_refresh_obeys_the_configured_cooldown() -> None:
+    private, jwk = key_material("rotated")
+    cache = InMemoryJWKSCache()
+    await cache.set(ISSUER, {"keys": []})
+    transport = Transport([{"keys": [jwk]}])
+    manager = OIDCManager(
+        OIDCConfig(ISSUER, AUDIENCE),
+        transport,
+        cache,
+        clock=lambda: NOW,
+        refresh_min_interval_seconds=30.0,
+    )
+    manager._refresh_clock = lambda: 100.0
+    manager._last_refresh = 95.0
+
+    with pytest.raises(OIDCAuthenticationError, match="unknown after JWKS refresh"):
+        await manager.authenticate(token(private, "rotated"))
+
+    assert transport.calls == []

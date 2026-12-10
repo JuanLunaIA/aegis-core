@@ -30,11 +30,11 @@ logger = logging.getLogger(__name__)
 # ── Optional kyber-py import ──────────────────────────────────────────────────
 
 try:
-    from kyber_py.kyber import Kyber1024 as _Kyber1024
+    from kyber_py.ml_kem import ML_KEM_1024 as _ML_KEM_1024
 
     HAS_MLKEM: bool = True
 except ModuleNotFoundError:
-    _Kyber1024 = None  # type: ignore[assignment]
+    _ML_KEM_1024 = None  # type: ignore[assignment]
     HAS_MLKEM = False
     logger.warning(
         "kyber-py not installed — ML-KEM session bootstrap unavailable. "
@@ -114,7 +114,7 @@ class MLKEMSessionBootstrap:
     def generate_keypair(cls) -> MLKEMKeyPair:
         """Generate a fresh Kyber-1024 keypair."""
         cls._require_mlkem()
-        pk, sk = _Kyber1024.keygen()
+        pk, sk = _ML_KEM_1024.keygen()
         return MLKEMKeyPair(public_key=bytes(pk), secret_key=bytes(sk))
 
     @classmethod
@@ -129,7 +129,7 @@ class MLKEMSessionBootstrap:
         cls._require_mlkem()
         if len(public_key) != PK_SIZE:
             raise MLKEMSizeError(f"public_key must be {PK_SIZE} bytes, got {len(public_key)}")
-        shared_secret, ciphertext = _Kyber1024.encaps(public_key)
+        shared_secret, ciphertext = _ML_KEM_1024.encaps(public_key)
         return bytes(shared_secret), bytes(ciphertext)
 
     @classmethod
@@ -147,7 +147,7 @@ class MLKEMSessionBootstrap:
             raise MLKEMSizeError(
                 f"ciphertext must be {CIPHERTEXT_SIZE} bytes, got {len(ciphertext)}"
             )
-        shared_secret = _Kyber1024.decaps(secret_key, ciphertext)
+        shared_secret = _ML_KEM_1024.decaps(secret_key, ciphertext)
         return bytes(shared_secret)
 
     @classmethod
@@ -173,5 +173,4 @@ if __name__ == "__main__":  # pragma: no cover
     else:
         kp, ss, ct = MLKEMSessionBootstrap.full_exchange()
         print(f"pk={len(kp.public_key)}B  sk={len(kp.secret_key)}B  ct={len(ct)}B  ss={len(ss)}B")
-        print(f"shared_secret[:8] = {ss[:8].hex()}")
         print("ML-KEM-1024 self-test PASSED")

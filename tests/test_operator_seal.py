@@ -79,6 +79,16 @@ def _make_rsa_hsm() -> MagicMock:
     return m
 
 
+def _trusted_operator_gate(hsm: MagicMock) -> OperatorSealGate:
+    """Build a gate with the real HSM public key pinned out of band."""
+    _, public_hex, _ = hsm.sign(b"trusted-key-pin")
+    return OperatorSealGate(
+        signing_key="k",  # noqa: S106
+        hsm_backend=hsm,
+        trusted_public_keys=frozenset({public_hex}),
+    )
+
+
 # ── _canonical_body ───────────────────────────────────────────────────────────
 
 
@@ -296,19 +306,24 @@ class TestCreateAttestation:
 
     def test_hsm_preferred_when_available(self):
         mock_hsm = _make_ecdsa_hsm()
-        gate = OperatorSealGate(signing_key="k", hsm_backend=mock_hsm)  # noqa: S106
+        gate = _trusted_operator_gate(mock_hsm)  # noqa: S106
+        mock_hsm.sign.reset_mock()  # isolate issuance from the pin lookup
         att = gate.create_attestation("op1")
         assert att.signature_scheme == "pkcs11-ecdsa-sha256"
         assert att.public_key != ""
         mock_hsm.sign.assert_called_once()
 
-    def test_hsm_failure_falls_back_to_hmac(self):
+    def test_hsm_failure_is_fail_closed_not_a_downgrade(self):
         mock_hsm = MagicMock()
         mock_hsm._available = True
         mock_hsm.sign.side_effect = RuntimeError("HSM token error")
-        gate = OperatorSealGate(signing_key="k", hsm_backend=mock_hsm)  # noqa: S106
-        att = gate.create_attestation("op1")
-        assert att.signature_scheme == "hmac-sha256"
+        gate = OperatorSealGate(
+            signing_key="k",
+            hsm_backend=mock_hsm,
+            trusted_public_keys=frozenset({"00"}),
+        )
+        with pytest.raises(OperatorSealError, match="HSM sign failed"):
+            gate.create_attestation("op1")
 
 
 # ── verify_attestation ────────────────────────────────────────────────────────
@@ -448,7 +463,7 @@ class TestGateExport:
 class TestHSMPath:
     def test_ecdsa_sign_and_verify_round_trip(self):
         hsm = _make_ecdsa_hsm()
-        gate = OperatorSealGate(signing_key="k", hsm_backend=hsm)  # noqa: S106
+        gate = _trusted_operator_gate(hsm)  # noqa: S106
         att = gate.create_attestation("op1", "pkg1")
         assert att.signature_scheme == "pkcs11-ecdsa-sha256"
         assert att.public_key
@@ -457,7 +472,7 @@ class TestHSMPath:
 
     def test_rsa_sign_and_verify_round_trip(self):
         hsm = _make_rsa_hsm()
-        gate = OperatorSealGate(signing_key="k", hsm_backend=hsm)  # noqa: S106
+        gate = _trusted_operator_gate(hsm)  # noqa: S106
         att = gate.create_attestation("op1", "pkg1")
         assert att.signature_scheme == "pkcs11-rsa-pss-sha256"
         assert att.public_key
@@ -468,16 +483,19 @@ class TestHSMPath:
         # The whole point of an asymmetric scheme: the verifier does NOT need
         # the HSM — the published public key is sufficient.
         hsm = _make_ecdsa_hsm()
-        signer = OperatorSealGate(signing_key="k", hsm_backend=hsm)  # noqa: S106
+        signer = _trusted_operator_gate(hsm)  # noqa: S106
         att = signer.create_attestation("op1", "pkg1")
 
-        verifier = OperatorSealGate(signing_key="other-key")  # noqa: S106  (no HSM)
+        verifier = OperatorSealGate(
+            signing_key="other-key",  # noqa: S106
+            trusted_public_keys=frozenset({att.public_key}),
+        )
         result = verifier.verify_attestation(att)
         assert result.valid is True
 
     def test_ecdsa_tampered_body_rejected(self):
         hsm = _make_ecdsa_hsm()
-        gate = OperatorSealGate(signing_key="k", hsm_backend=hsm)  # noqa: S106
+        gate = _trusted_operator_gate(hsm)  # noqa: S106
         att = gate.create_attestation("op1", "pkg1")
         att.operator_id = "evil-op"  # body no longer matches the signature
         result = gate.verify_attestation(att)
@@ -485,7 +503,7 @@ class TestHSMPath:
 
     def test_rsa_tampered_signature_rejected(self):
         hsm = _make_rsa_hsm()
-        gate = OperatorSealGate(signing_key="k", hsm_backend=hsm)  # noqa: S106
+        gate = _trusted_operator_gate(hsm)  # noqa: S106
         att = gate.create_attestation("op1")
         # Flip the last byte of the signature.
         sig = bytearray(bytes.fromhex(att.signature))
@@ -496,7 +514,7 @@ class TestHSMPath:
 
     def test_wrong_public_key_rejected(self):
         hsm = _make_ecdsa_hsm()
-        gate = OperatorSealGate(signing_key="k", hsm_backend=hsm)  # noqa: S106
+        gate = _trusted_operator_gate(hsm)  # noqa: S106
         att = gate.create_attestation("op1")
         # Swap in a DIFFERENT public key — signature can no longer validate.
         other = _make_ecdsa_hsm()
@@ -507,7 +525,7 @@ class TestHSMPath:
 
     def test_asymmetric_missing_public_key_rejected(self):
         hsm = _make_ecdsa_hsm()
-        gate = OperatorSealGate(signing_key="k", hsm_backend=hsm)  # noqa: S106
+        gate = _trusted_operator_gate(hsm)  # noqa: S106
         att = gate.create_attestation("op1")
         att.public_key = ""  # cannot verify an asymmetric sig without the key
         result = gate.verify_attestation(att)
@@ -532,33 +550,42 @@ class TestHSMPath:
 
     def test_hsm_gate_export_round_trip(self):
         hsm = _make_rsa_hsm()
-        gate = OperatorSealGate(signing_key="k", hsm_backend=hsm)  # noqa: S106
+        gate = _trusted_operator_gate(hsm)  # noqa: S106
         att = gate.create_attestation("op1", "pkg1")
         # Should not raise.
         gate.gate_export("pkg1", att)
 
-    def test_hsm_unavailable_means_not_available(self):
+    def test_unavailable_hsm_is_fail_closed_not_a_downgrade(self):
         hsm = MagicMock()
         hsm._available = False
-        gate = OperatorSealGate(signing_key="k", hsm_backend=hsm)  # noqa: S106
-        # Should fall back to HMAC
-        att = gate.create_attestation("op1")
-        assert att.signature_scheme == "hmac-sha256"
+        gate = OperatorSealGate(
+            signing_key="k",
+            hsm_backend=hsm,
+            trusted_public_keys=frozenset({"00"}),
+        )
+        with pytest.raises(OperatorSealError, match="HSM is configured but unavailable"):
+            gate.create_attestation("op1")
 
-    def test_hsm_sign_failure_falls_back(self):
+    def test_hsm_sign_failure_is_fail_closed_not_a_downgrade(self):
         hsm = MagicMock()
         hsm._available = True
         hsm.sign.side_effect = RuntimeError("HSM error")
-        gate = OperatorSealGate(signing_key="k", hsm_backend=hsm)  # noqa: S106
-        att = gate.create_attestation("op1")
-        assert att.signature_scheme == "hmac-sha256"
+        gate = OperatorSealGate(
+            signing_key="k",
+            hsm_backend=hsm,
+            trusted_public_keys=frozenset({"00"}),
+        )
+        with pytest.raises(OperatorSealError, match="HSM sign failed"):
+            gate.create_attestation("op1")
 
-    def test_hsm_no_public_key_falls_back_to_hmac(self):
-        # If the HSM cannot export a public key, an asymmetric attestation would
-        # be unverifiable — the gate must fall back to HMAC rather than issue one.
+    def test_hsm_without_public_key_is_rejected_not_downgraded(self):
         hsm = MagicMock()
         hsm._available = True
         hsm.sign.return_value = (b"\x01\x02\x03", "", "pkcs11-ecdsa-sha256")
-        gate = OperatorSealGate(signing_key="k", hsm_backend=hsm)  # noqa: S106
-        att = gate.create_attestation("op1")
-        assert att.signature_scheme == "hmac-sha256"
+        gate = OperatorSealGate(
+            signing_key="k",
+            hsm_backend=hsm,
+            trusted_public_keys=frozenset({"00"}),
+        )
+        with pytest.raises(OperatorSealError, match="returned no public key"):
+            gate.create_attestation("op1")

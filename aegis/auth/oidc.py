@@ -168,13 +168,17 @@ class OIDCManager:
         cache: AsyncJWKSCache | None = None,
         *,
         clock: Callable[[], float] = time.time,
+        refresh_min_interval_seconds: float = 30.0,
     ) -> None:
+        if refresh_min_interval_seconds <= 0:
+            raise OIDCConfigurationError("JWKS refresh interval must be positive")
         self.config = config
         self._transport = transport
         self._cache = cache or InMemoryJWKSCache()
         self._clock = clock
         self._refresh_lock = asyncio.Lock()
         self._refresh_clock = time.monotonic
+        self._refresh_min_interval_seconds = refresh_min_interval_seconds
         self._last_refresh = float("-inf")
 
     async def authenticate(self, token: str) -> Principal:
@@ -214,17 +218,11 @@ class OIDCManager:
             required.append("iat")
         try:
             claims = self._decode(jwt, token, jwk, algorithm, required)
-        except Exception as first_error:
-            refreshed = await self._refresh(force=True, allow_immediate=True)
-            refreshed_jwk = _find_jwk(refreshed, kid)
-            if refreshed_jwk is None:
-                raise OIDCAuthenticationError(
-                    "OIDC signing key is unknown after JWKS refresh"
-                ) from first_error
-            try:
-                claims = self._decode(jwt, token, refreshed_jwk, algorithm, required)
-            except Exception as exc:
-                raise OIDCAuthenticationError("OIDC token signature or claims are invalid") from exc
+        except Exception as exc:
+            # A known kid with an invalid signature or claim is not a key-rotation
+            # signal. Refresh only after an unknown kid; otherwise an unauthenticated
+            # caller can turn every rejected token into an IdP network request.
+            raise OIDCAuthenticationError("OIDC token signature or claims are invalid") from exc
         self._validate_exact_claims(claims)
         return self._principal_from_claims(claims, kid)
 
@@ -268,7 +266,7 @@ class OIDCManager:
             ),
         )
 
-    async def _refresh(self, *, force: bool, allow_immediate: bool = False) -> JsonObject:
+    async def _refresh(self, *, force: bool) -> JsonObject:
         async with self._refresh_lock:
             cached = await self._cache.get(self.config.issuer)
             if not force and cached is not None:
@@ -276,9 +274,8 @@ class OIDCManager:
             now = self._refresh_clock()
             if (
                 force
-                and not allow_immediate
                 and cached is not None
-                and now - self._last_refresh < 1.0
+                and now - self._last_refresh < self._refresh_min_interval_seconds
             ):
                 return cached
             try:

@@ -10,9 +10,10 @@ Before any evidence bundle can be exported, the operator must present a valid
   the hardware-derived asymmetric signature is stored in ``signature``, the
   exported public key (``SubjectPublicKeyInfo`` DER hex) in ``public_key``, and
   the precise scheme in ``signature_scheme`` (``"pkcs11-rsa-pss-sha256"`` or
-  ``"pkcs11-ecdsa-sha256"``).  Verification is a real asymmetric check against
-  the published public key (``cryptography``) and does **not** require the HSM
-  to be present at verify time.
+  ``"pkcs11-ecdsa-sha256"``). Verification is a real asymmetric check against
+  a **trusted public key pinned out of band**, never merely the key carried by
+  the attestation, and does **not** require the HSM at verify time. HSM errors
+  never downgrade issuance or verification to HMAC.
 
 Both schemes are explicitly permitted by the Aegis security policy
 (HMAC-SHA256, and asymmetric RSA-PSS/ECDSA, both qualify under the
@@ -53,8 +54,10 @@ import json
 import logging
 import os
 import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Protocol
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +71,10 @@ _BUNDLE_EXPORT_ACTION = "bundle_export"
 
 class OperatorSealError(Exception):
     """Raised when an operator attestation is missing, invalid, or expired."""
+
+
+class _HsmSignBackend(Protocol):
+    def sign(self, data: bytes) -> tuple[bytes, str, str]: ...
 
 
 # ── Data classes ──────────────────────────────────────────────────────────────
@@ -266,8 +273,12 @@ class OperatorSealGate:
         HMAC-SHA256 key for signing attestations.  Defaults to
         ``AEGIS_SIGNING_KEY`` env var.  **Must not be the same as API keys.**
     hsm_backend:
-        Optional :class:`~aegis.core.hsm.HSMSigningBackend` instance.  When
-        available and operational, HSM signing is preferred over HMAC-SHA256.
+        Optional :class:`~aegis.core.hsm.HSMSigningBackend` instance. Supplying
+        one makes asymmetric signing mandatory and disables HMAC fallback.
+    trusted_public_keys:
+        SPKI DER hex strings trusted for asymmetric issuance and verification.
+        The attestation's embedded public key is only candidate material: it
+        must exactly match one of these out-of-band pins.
     validity_seconds:
         How long issued attestations remain valid (default ``3600`` s, min
         ``60`` s).  Overridden by ``AEGIS_OPERATOR_SEAL_VALIDITY`` env var.
@@ -276,13 +287,21 @@ class OperatorSealGate:
     def __init__(
         self,
         signing_key: str | None = None,
-        hsm_backend: object | None = None,
+        hsm_backend: _HsmSignBackend | None = None,
         validity_seconds: int | None = None,
+        trusted_public_keys: Iterable[str] = (),
     ) -> None:
         if signing_key is None:
             signing_key = os.environ.get("AEGIS_SIGNING_KEY", "")
         self._signing_key = signing_key
         self._hsm = hsm_backend
+        pins = frozenset(key.strip().lower() for key in trusted_public_keys)
+        for pin in pins:
+            try:
+                bytes.fromhex(pin)
+            except ValueError as exc:
+                raise ValueError("trusted HSM public keys must be SPKI DER hex") from exc
+        self._trusted_public_keys = pins
 
         if validity_seconds is None:
             raw = os.environ.get("AEGIS_OPERATOR_SEAL_VALIDITY", str(_DEFAULT_VALIDITY_SECONDS))
@@ -322,7 +341,12 @@ class OperatorSealGate:
         OperatorSealError
             When neither a signing key nor an HSM backend is available.
         """
-        if not self._signing_key and not self._hsm_available():
+        if self._hsm is not None:
+            if not self._trusted_public_keys:
+                raise OperatorSealError("HSM signing requires at least one trusted public key pin.")
+            if not self._hsm_available():
+                raise OperatorSealError("HSM is configured but unavailable.")
+        elif not self._signing_key:
             raise OperatorSealError(
                 "Cannot create attestation: AEGIS_SIGNING_KEY not configured and no HSM available."
             )
@@ -476,22 +500,29 @@ class OperatorSealGate:
         When an HSM backend is available, the asymmetric signature, its precise
         scheme (``pkcs11-rsa-pss-sha256`` / ``pkcs11-ecdsa-sha256``), and the
         exported ``SubjectPublicKeyInfo`` DER are returned so the attestation is
-        verifiable without the HSM.  Falls back to HMAC-SHA256 on any HSM error.
+        verifiable without the HSM.  HSM failures never downgrade to HMAC.
         """
-        if self._hsm_available():
+        if self._hsm is not None:
+            if not self._hsm_available():
+                raise OperatorSealError("HSM is configured but unavailable")
+            if not self._trusted_public_keys:
+                raise OperatorSealError("HSM signing requires a trusted public key pin")
             try:
                 # HSMSigningBackend.sign() -> (sig_bytes, public_key_hex, scheme).
-                sig_bytes, pub_hex, scheme = self._hsm.sign(data)  # type: ignore[union-attr]
-                if not pub_hex:
+                sig_bytes, pub_hex, scheme = self._hsm.sign(data)
+                normalized_pin = pub_hex.strip().lower()
+                if not normalized_pin:
                     raise OperatorSealError(
                         f"HSM returned no public key for scheme {scheme!r}; "
                         "cannot issue a verifiable asymmetric attestation"
                     )
-                return sig_bytes.hex(), scheme, pub_hex
+                if normalized_pin not in self._trusted_public_keys:
+                    raise OperatorSealError("HSM public key is not trusted")
+                return sig_bytes.hex(), scheme, normalized_pin
+            except OperatorSealError:
+                raise
             except Exception as exc:
-                logger.warning(
-                    "operator_seal: HSM sign failed (%s); falling back to HMAC-SHA256", exc
-                )
+                raise OperatorSealError(f"HSM sign failed: {exc}") from exc
 
         if not self._signing_key:
             raise OperatorSealError(
@@ -502,6 +533,9 @@ class OperatorSealGate:
     def _verify_sig(self, data: bytes, sig_hex: str, scheme: str, public_key_hex: str = "") -> bool:
         """Verify *sig_hex* against *data* using the appropriate scheme."""
         if scheme == "hmac-sha256":
+            if self._hsm is not None:
+                logger.warning("operator_seal: HMAC attestation rejected while HSM is configured")
+                return False
             if not self._signing_key:
                 logger.warning(
                     "operator_seal: cannot verify hmac-sha256 attestation — AEGIS_SIGNING_KEY absent"
@@ -518,6 +552,9 @@ class OperatorSealGate:
                     "operator_seal: %s attestation carries no public key; cannot verify — rejecting",
                     scheme,
                 )
+                return False
+            if public_key_hex.strip().lower() not in self._trusted_public_keys:
+                logger.warning("operator_seal: attestation public key is not trusted; rejecting")
                 return False
             try:
                 pub_der = bytes.fromhex(public_key_hex)
