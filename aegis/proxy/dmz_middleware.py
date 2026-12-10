@@ -28,14 +28,11 @@ from __future__ import annotations
 
 import ipaddress
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
 from starlette.responses import JSONResponse
-
-if TYPE_CHECKING:
-    from starlette.requests import Request
-    from starlette.types import ASGIApp
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +77,7 @@ def _ip_in_networks(ip_str: str, networks: list[Any]) -> bool:
     return any(addr in net for net in networks)
 
 
-class DMZSourceIPMiddleware(BaseHTTPMiddleware):
+class DMZSourceIPMiddleware:
     """Middleware that enforces a source-IP allowlist in DMZ mode.
 
     Parameters
@@ -101,14 +98,15 @@ class DMZSourceIPMiddleware(BaseHTTPMiddleware):
         allowed_networks: list[Any],
         trust_proxy_headers: bool = False,
     ) -> None:
-        super().__init__(app)
+        self.app = app
         self._networks = allowed_networks
         self._trust_proxy = trust_proxy_headers
 
-    async def dispatch(self, request: Request, call_next: Any) -> Any:
-        if not self._networks:
-            return await call_next(request)
-
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or not self._networks:
+            await self.app(scope, receive, send)
+            return
+        request = Request(scope, receive)
         client_ip = _resolve_client_ip(request, self._trust_proxy)
 
         if not _ip_in_networks(client_ip, self._networks):
@@ -116,9 +114,11 @@ class DMZSourceIPMiddleware(BaseHTTPMiddleware):
                 "DMZ: rejected request from %s — not in allowed source IP list",
                 client_ip,
             )
-            return JSONResponse(
+            response = JSONResponse(
                 status_code=403,
                 content={"detail": "Forbidden: source IP not in allowlist"},
             )
+            await response(scope, receive, send)
+            return
 
-        return await call_next(request)
+        await self.app(scope, receive, send)

@@ -15,40 +15,49 @@ from __future__ import annotations
 
 import hmac
 
-from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
-from starlette.types import ASGIApp
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 EXEMPT_PATHS = frozenset({"/health", "/ready"})
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1"})
 METRICS_PATH = "/metrics"
 
 
-class EdgeSecretMiddleware(BaseHTTPMiddleware):
+class EdgeSecretMiddleware:
     """Require ``x-aegis-edge: <secret>`` on everything except health probes."""
 
     def __init__(self, app: ASGIApp, secret: str, header: str = "x-aegis-edge") -> None:
-        super().__init__(app)
+        self.app = app
         self._secret = secret.encode("utf-8")
         self._header = header.lower()
 
-    async def dispatch(self, request: Request, call_next):  # type: ignore[no-untyped-def]
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        request = Request(scope, receive)
         path = request.url.path
         if path in EXEMPT_PATHS:
-            return await call_next(request)
+            await self.app(scope, receive, send)
+            return
         if path == METRICS_PATH:
             client = request.client.host if request.client else ""
             if client in LOOPBACK_HOSTS:
-                return await call_next(request)
-            return JSONResponse({"detail": "not found"}, status_code=404)
+                await self.app(scope, receive, send)
+                return
+            response = JSONResponse({"detail": "not found"}, status_code=404)
+            await response(scope, receive, send)
+            return
         supplied = request.headers.get(self._header, "").encode("utf-8")
         # Constant-time comparison. An empty secret never authenticates: the
         # middleware is not registered without a secret, but if it were built by
         # hand with "" it fails closed instead of accepting a missing header.
         if not self._secret or not hmac.compare_digest(supplied, self._secret):
-            return JSONResponse({"detail": "edge authentication required"}, status_code=403)
-        return await call_next(request)
+            response = JSONResponse({"detail": "edge authentication required"}, status_code=403)
+            await response(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
 
 
 def install_edge_middleware(app: ASGIApp, secret: str) -> bool:
