@@ -1275,6 +1275,11 @@ class CryptographicAuditLedger:
         self.max_wal_bytes = max_wal_bytes
         self._mmr_fast_restore = mmr_fast_restore
         self.chain: deque[AuditNode] = deque(maxlen=max_memory_nodes)
+        # Commits enter this queue before their fsync completes. Only a
+        # contiguous durable prefix is promoted into ``chain``; later nodes may
+        # link against the pending tip without making unconfirmed state public.
+        self._pending_nodes: deque[AuditNode] = deque()
+        self._durable_node_hashes: set[str] = set()
         self._window_anchor_hash = "0" * 64
         self._lock = Lock()
         # Called with each node once it is durable (after its fsync), never for
@@ -1432,6 +1437,27 @@ class CryptographicAuditLedger:
             self._window_anchor_hash = self.chain[0].node_hash
         self.chain.append(node)
 
+    def _pending_tail_hash(self) -> str:
+        """Return the predecessor for a new commit, including pending nodes."""
+
+        if self._pending_nodes:
+            return self._pending_nodes[-1].node_hash
+        return self.chain[-1].node_hash if self.chain else "0" * 64
+
+    def _publish_durable_nodes(self, node: AuditNode) -> None:
+        """Publish only the contiguous durable prefix, in commit order."""
+
+        with self._lock:
+            self._durable_node_hashes.add(node.node_hash)
+            while self._pending_nodes:
+                candidate = self._pending_nodes[0]
+                if candidate.node_hash not in self._durable_node_hashes:
+                    break
+                self._pending_nodes.popleft()
+                self._durable_node_hashes.discard(candidate.node_hash)
+                self._append_memory_node(candidate)
+                self._notify_committed(candidate)
+
     # ── Core API ───────────────────────────────────────────────────────────
 
     def commit_forensic(
@@ -1507,7 +1533,7 @@ class CryptographicAuditLedger:
 
         with self._lock:
             self._refuse_if_faulted()
-            prev_hash = self.chain[-1].node_hash if self.chain else "0" * 64
+            prev_hash = self._pending_tail_hash()
             timestamp = time.time()
             # O(log n) rollback token, not a copy of the accumulator: this runs
             # on every commit, so a deep copy would make commit cost grow with
@@ -1588,14 +1614,14 @@ class CryptographicAuditLedger:
                 self._mmr.rollback_to(mmr_before)
                 self._fault_state = "wal_persist_failed"
                 raise
-            self._append_memory_node(node)
+            self._pending_nodes.append(node)
         # Outside the lock on purpose. Waiting for the fsync here is what lets
         # the next committer write while this one is still waiting, so a burst
         # of concurrent commits costs one device round trip rather than one
         # each. The node is not returned — not reported committed — until its
         # record is on stable storage.
         self._await_durable(ticket)
-        self._notify_committed(node)
+        self._publish_durable_nodes(node)
         return node
 
     def commit_rejection(
@@ -1664,7 +1690,7 @@ class CryptographicAuditLedger:
 
         with self._lock:
             self._refuse_if_faulted()
-            prev_hash = self.chain[-1].node_hash if self.chain else "0" * 64
+            prev_hash = self._pending_tail_hash()
             timestamp = time.time()
             mmr_before = self._mmr.checkpoint()
             # Seal before appending: with shredding on, the tree commits to
@@ -1733,14 +1759,14 @@ class CryptographicAuditLedger:
                 self._mmr.rollback_to(mmr_before)
                 self._fault_state = "wal_persist_failed"
                 raise
-            self._append_memory_node(node)
+            self._pending_nodes.append(node)
         # Outside the lock on purpose. Waiting for the fsync here is what lets
         # the next committer write while this one is still waiting, so a burst
         # of concurrent commits costs one device round trip rather than one
         # each. The node is not returned — not reported committed — until its
         # record is on stable storage.
         self._await_durable(ticket)
-        self._notify_committed(node)
+        self._publish_durable_nodes(node)
         return node
 
     def commit_state(
@@ -1968,7 +1994,7 @@ class CryptographicAuditLedger:
 
         with self._lock:
             self._refuse_if_faulted()
-            prev_hash = self.chain[-1].node_hash if self.chain else "0" * 64
+            prev_hash = self._pending_tail_hash()
             timestamp = time.time()
             # See commit_forensic: rollback token rather than a snapshot.
             mmr_before = self._mmr.checkpoint()
@@ -2038,14 +2064,14 @@ class CryptographicAuditLedger:
                 self._mmr.rollback_to(mmr_before)
                 self._fault_state = "wal_persist_failed"
                 raise
-            self._append_memory_node(node)
+            self._pending_nodes.append(node)
         # Outside the lock on purpose. Waiting for the fsync here is what lets
         # the next committer write while this one is still waiting, so a burst
         # of concurrent commits costs one device round trip rather than one
         # each. The node is not returned — not reported committed — until its
         # record is on stable storage.
         self._await_durable(ticket)
-        self._notify_committed(node)
+        self._publish_durable_nodes(node)
         return node
 
     def verify_integrity(self) -> tuple[bool, int | None]:
