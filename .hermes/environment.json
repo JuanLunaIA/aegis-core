@@ -1,0 +1,12 @@
+{
+  "name": "Aegis Core FastAPI",
+  "kind": "fastapi",
+  "bootstrap": [],
+  "build": [],
+  "test": [
+    "env -u PYTHONPATH .venv/bin/python -m pytest -q"
+  ],
+  "start": "env -u PYTHONPATH UV_USE_IO_URING=0 AEGIS_AUTH_DISABLED=true AEGIS_DEBUG_MODE=true AEGIS_SECURITY_ENFORCEMENT_MODE=development AEGIS_SIGNING_KEY=1111111111111111111111111111111111111111111111111111111111111111 AEGIS_WAL_PATH=.hermes/verify-wal.jsonl AEGIS_BACKEND_URL=http://127.0.0.1:65535 AEGIS_LOG_LEVEL=WARNING .venv/bin/python -m uvicorn aegis.proxy.app:create_app --factory --host 127.0.0.1 --port 18080",
+  "port": 18080,
+  "readinessPath": "/health"
+}
