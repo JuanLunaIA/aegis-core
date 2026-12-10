@@ -11,9 +11,11 @@ or Expert Determination.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass
 
+from aegis.core.homoglyph_normalizer import normalize as normalize_homoglyphs
 from aegis.core.pci_detector import (
     _CVV,
     _PAN_CANDIDATE,
@@ -79,6 +81,25 @@ class _Match:
     replacement: str
     label: str
     priority: int
+
+
+def _normalization_shadow(text: str) -> tuple[str, list[int]]:
+    """Return normalized text and the original index behind each codepoint.
+
+    Detection happens on this shadow only. Original bytes are emitted for benign
+    spans, so zero-width characters and homoglyphs cannot hide a match without
+    rewriting the rest of the provider's response.
+    """
+
+    normalized: list[str] = []
+    origins: list[int] = []
+    for index, character in enumerate(text):
+        for mapped in normalize_homoglyphs(character):
+            if unicodedata.category(mapped) == "Cf":
+                continue
+            normalized.append(mapped)
+            origins.append(index)
+    return "".join(normalized), origins
 
 
 class StreamingDeidentifier:
@@ -250,12 +271,14 @@ class StreamingDeidentifier:
         )
 
     def _redact_prefix(self, text: str, cutoff: int) -> tuple[str, int]:
+        normalized, origins = _normalization_shadow(text)
+        normalized_cutoff = sum(1 for origin in origins if origin < cutoff)
         selected: list[_Match] = []
         occupied_until = -1
-        for item in self._collect_matches(text):
+        for item in self._collect_matches(normalized):
             if item.start < occupied_until:
                 continue
-            if item.start >= cutoff:
+            if item.start >= normalized_cutoff:
                 break
             selected.append(item)
             occupied_until = item.end
@@ -264,11 +287,13 @@ class StreamingDeidentifier:
         cursor = 0
         consumed = cutoff
         for item in selected:
-            parts.append(text[cursor : item.start])
+            start = origins[item.start] if item.start < len(origins) else len(text)
+            end = origins[item.end - 1] + 1 if item.end > 0 else start
+            parts.append(text[cursor:start])
             parts.append(item.replacement)
             self._hits[item.label] += 1
-            cursor = item.end
-            if item.end > consumed:
-                consumed = item.end
+            cursor = end
+            if end > consumed:
+                consumed = end
         parts.append(text[cursor:consumed])
         return "".join(parts), consumed

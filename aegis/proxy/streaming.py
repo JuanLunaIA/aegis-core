@@ -16,12 +16,9 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from aegis.core import observability
 from aegis.core.stream_bounds import UTF8_MAX_BYTES_PER_CHAR, StreamRetentionBounds
-from aegis.core.stream_redactor import (
-    ENGINE_GRAMMAR_FRONTIER,
-    StreamRedactor,
-    build_stream_redactor,
-)
+from aegis.core.stream_redactor import ENGINE_GRAMMAR_FRONTIER
 from aegis.core.streaming_deidentifier import StreamingDeidentificationError
+from aegis.proxy.stream_fields import SseRedactorSet
 
 if TYPE_CHECKING:
     from aegis.proxy.terminal_outbox import TerminalOutbox, TerminalReplayContext
@@ -477,7 +474,7 @@ class BoundedStreamProxy:
         )
         self._terminal_marker = terminal_marker
         self._queue = _ByteBoundedQueue(max_items=queue_max_items, max_bytes=queue_max_bytes)
-        self._deidentifier: StreamRedactor = build_stream_redactor(
+        self._redactors = SseRedactorSet(
             streaming_engine,
             window_chars=deidentifier_window_chars,
             enable_phi=enable_phi,
@@ -501,7 +498,7 @@ class BoundedStreamProxy:
     def retained_bytes(self) -> int:
         return (
             self._queue.retained_bytes
-            + self._deidentifier.retained_chars * UTF8_MAX_BYTES_PER_CHAR
+            + self._redactors.retained_chars * UTF8_MAX_BYTES_PER_CHAR
             + len(self._preview)
         )
 
@@ -520,7 +517,7 @@ class BoundedStreamProxy:
         """
 
         return StreamRetentionBounds(
-            window_chars=self._deidentifier.window_chars,
+            window_chars=self._redactors.window_chars,
             queue_bytes=self._queue.max_bytes,
             # The queue refuses any single item larger than its whole budget,
             # so the largest event that can actually be retained is the smaller
@@ -575,9 +572,8 @@ class BoundedStreamProxy:
                     await self._finalize(item.outcome, final_marker_included=False)
                     return
 
-                tail = self._deidentifier.flush()
-                if tail:
-                    tail_event = self._encode_tail(tail)
+                for key, tail in self._redactors.flush_all():
+                    tail_event = self._encode_tail_for_key(key, tail)
                     self._check_event(tail_event)
                     self._accumulate(tail_event)
                     yield tail_event
@@ -676,63 +672,99 @@ class BoundedStreamProxy:
             return self._transform_anthropic_event(parsed)
         payload = copy.deepcopy(parsed)
         choices = payload.get("choices")
-        changed = False
         if isinstance(choices, list):
             for choice in choices:
-                if not isinstance(choice, dict):
-                    continue
-                delta = choice.get("delta")
-                calls = delta.get("tool_calls") if isinstance(delta, dict) else None
-                if isinstance(calls, list):
-                    choice_index = choice.get("index", 0)
-                    if not isinstance(choice_index, int):
-                        choice_index = 0
-                    for call in calls:
-                        if isinstance(call, dict) and isinstance(call.get("index"), int):
-                            self._tool_calls.add((choice_index, call["index"]))
-                if not isinstance(delta, dict) or not isinstance(delta.get("content"), str):
-                    continue
-                self._last_content_template = copy.deepcopy(payload)
-                settled = self._deidentifier.feed(delta["content"])
-                delta["content"] = settled
-                if settled:
-                    self._token_count += 1
-                changed = True
+                if isinstance(choice, dict):
+                    self._transform_openai_choice(choice, parsed)
         usage = payload.get("usage")
         if isinstance(usage, dict) and isinstance(usage.get("completion_tokens"), int):
             self._token_count = max(self._token_count, usage["completion_tokens"])
-        if not changed and not raw.strip():
+        if not raw.strip():
             return []
         encoded = json.dumps(payload, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
         return [b"data: " + encoded + b"\n\n"]
 
+    def _transform_openai_choice(self, choice: dict[str, Any], template: dict[str, Any]) -> None:
+        choice_index = choice.get("index", 0)
+        if not isinstance(choice_index, int):
+            choice_index = 0
+        delta = choice.get("delta")
+        if isinstance(delta, dict):
+            for field in (
+                "content",
+                "text",
+                "reasoning",
+                "reasoning_content",
+                "refusal",
+                "thinking",
+            ):
+                if isinstance(delta.get(field), str):
+                    if field == "content":
+                        self._last_content_template = copy.deepcopy(template)
+                    settled = self._redactors.feed(f"openai:{choice_index}:{field}", delta[field])
+                    delta[field] = settled
+                    if field == "content":
+                        self._token_count += bool(settled)
+            self._transform_legacy_function(delta, choice_index)
+            self._transform_tool_calls(delta, choice_index)
+        if isinstance(choice.get("text"), str) and "delta" not in choice:
+            choice["text"] = self._redactors.feed(f"legacy:{choice_index}:text", choice["text"])
+
+    def _transform_legacy_function(self, delta: dict[str, Any], choice_index: int) -> None:
+        function = delta.get("function_call")
+        if not isinstance(function, dict) or not isinstance(function.get("arguments"), str):
+            return
+        settled = self._redactors.feed(
+            f"openai:{choice_index}:function_call", function["arguments"]
+        )
+        function["arguments"] = settled
+
+    def _transform_tool_calls(self, delta: dict[str, Any], choice_index: int) -> None:
+        calls = delta.get("tool_calls")
+        if not isinstance(calls, list):
+            return
+        for position, call in enumerate(calls):
+            if not isinstance(call, dict):
+                continue
+            tool_index = call.get("index", position)
+            if isinstance(tool_index, int):
+                self._tool_calls.add((choice_index, tool_index))
+            function = call.get("function")
+            if not isinstance(function, dict) or not isinstance(function.get("arguments"), str):
+                continue
+            settled = self._redactors.feed(
+                f"openai:{choice_index}:arguments:{tool_index}", function["arguments"]
+            )
+            function["arguments"] = settled
+
     def _transform_anthropic_event(self, parsed: dict[str, Any]) -> list[bytes]:
         payload = copy.deepcopy(parsed)
         event_type = payload.get("type", "message")
+        index = payload.get("index", 0)
+        if not isinstance(index, int):
+            index = 0
         prefix: list[bytes] = []
         if event_type == "content_block_delta":
             delta = payload.get("delta")
-            if isinstance(delta, dict) and isinstance(delta.get("text"), str):
-                settled = self._deidentifier.feed(delta["text"])
-                delta["text"] = settled
-                if settled:
-                    self._token_count += 1
+            if isinstance(delta, dict):
+                for field in ("text", "partial_json", "thinking"):
+                    if isinstance(delta.get(field), str):
+                        settled = self._redactors.feed(f"anthropic:{index}:{field}", delta[field])
+                        delta[field] = settled
+                        if field == "text":
+                            self._token_count += bool(settled)
         elif event_type == "content_block_start":
             block = payload.get("content_block")
             if isinstance(block, dict) and block.get("type") == "tool_use":
-                index = payload.get("index")
-                if not isinstance(index, int):
-                    index = len(self._tool_calls)
                 self._tool_calls.add((0, index))
             if isinstance(block, dict) and isinstance(block.get("text"), str):
-                settled = self._deidentifier.feed(block["text"])
+                settled = self._redactors.feed(f"anthropic:{index}:text", block["text"])
                 block["text"] = settled
-                if settled:
-                    self._token_count += 1
+                self._token_count += bool(settled)
         elif event_type == "content_block_stop":
-            tail = self._deidentifier.flush()
-            if tail:
-                prefix.append(self._encode_tail(tail))
+            for key, tail in self._redactors.flush_all():
+                if key.startswith(f"anthropic:{index}:"):
+                    prefix.append(self._encode_tail_for_key(key, tail))
         usage = payload.get("usage")
         if isinstance(usage, dict) and isinstance(usage.get("output_tokens"), int):
             self._token_count = max(self._token_count, usage["output_tokens"])
@@ -747,6 +779,47 @@ class BoundedStreamProxy:
             + b"\n\n"
         )
         return prefix
+
+    def _encode_tail_for_key(self, key: str, tail: str) -> bytes:
+        if key.endswith(":text") or key.endswith(":content"):
+            self._token_count += 1
+        if key.startswith("legacy:"):
+            index = int(key.split(":")[1])
+            payload: dict[str, Any] = {"choices": [{"index": index, "text": tail}]}
+            return b"data: " + json.dumps(payload, separators=(",", ":")).encode() + b"\n\n"
+        if key.startswith("anthropic:"):
+            _, raw_index, kind = key.split(":", 2)
+            delta_type = {
+                "text": "text_delta",
+                "partial_json": "input_json_delta",
+                "thinking": "thinking_delta",
+            }[kind]
+            payload = {
+                "type": "content_block_delta",
+                "index": int(raw_index),
+                "delta": {"type": delta_type, kind: tail},
+            }
+            return (
+                b"event: content_block_delta\n"
+                + b"data: "
+                + json.dumps(payload, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+                + b"\n\n"
+            )
+        _, raw_index, field = key.split(":", 2)
+        index = int(raw_index)
+        if field == "content":
+            return self._encode_tail(tail)
+        if field.startswith("arguments:"):
+            tool_index = int(field.split(":")[1])
+            delta: dict[str, Any] = {
+                "tool_calls": [{"index": tool_index, "function": {"arguments": tail}}]
+            }
+        elif field == "function_call":
+            delta = {"function_call": {"arguments": tail}}
+        else:
+            delta = {field: tail}
+        payload = {"choices": [{"index": index, "delta": delta}]}
+        return b"data: " + json.dumps(payload, separators=(",", ":")).encode() + b"\n\n"
 
     def _encode_tail(self, tail: str) -> bytes:
         if self._protocol == "anthropic":
@@ -773,7 +846,6 @@ class BoundedStreamProxy:
                     choice["delta"]["content"] = tail
                     choice["finish_reason"] = None
             payload.pop("usage", None)
-        self._token_count += 1
         return (
             b"data: "
             + json.dumps(payload, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
@@ -824,7 +896,7 @@ class BoundedStreamProxy:
             final_marker_included=final_marker_included,
             token_count=self._token_count,
             elapsed_seconds=time.perf_counter() - self._started,
-            redaction_hits=self._deidentifier.stats.entity_hits,
+            redaction_hits=self._redactors.stats,
             tool_calls=len(self._tool_calls),
         )
         return summary
