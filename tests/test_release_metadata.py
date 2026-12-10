@@ -21,8 +21,11 @@ def _declared_version(path: Path) -> str:
     for node in tree.body:
         if not isinstance(node, ast.Assign):
             continue
-        if any(isinstance(target, ast.Name) and target.id == "__version__" for target in node.targets):
-            assert isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)
+        if any(
+            isinstance(target, ast.Name) and target.id == "__version__" for target in node.targets
+        ):
+            assert isinstance(node.value, ast.Constant)
+            assert isinstance(node.value.value, str)
             return node.value.value
     raise AssertionError(f"__version__ is not declared in {path}")
 
