@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import asyncio
-import copy
 import hashlib
 import json
 import logging
@@ -284,6 +283,53 @@ class TerminalCommitHandoff:
             finally:
                 self._outstanding -= 1
                 self._queue.task_done()
+
+
+def _copy_openai_event(parsed: dict[str, Any]) -> dict[str, Any]:
+    """Copy only branches the OpenAI transformer can mutate."""
+    payload = dict(parsed)
+    choices = parsed.get("choices")
+    if not isinstance(choices, list):
+        return payload
+    payload["choices"] = []
+    for original in choices:
+        if not isinstance(original, dict):
+            payload["choices"].append(original)
+            continue
+        choice = dict(original)
+        delta = original.get("delta")
+        if isinstance(delta, dict):
+            delta_copy = dict(delta)
+            function_call = delta.get("function_call")
+            if isinstance(function_call, dict):
+                delta_copy["function_call"] = dict(function_call)
+            calls = delta.get("tool_calls")
+            if isinstance(calls, list):
+                delta_copy["tool_calls"] = []
+                for call in calls:
+                    if not isinstance(call, dict):
+                        delta_copy["tool_calls"].append(call)
+                        continue
+                    call_copy = dict(call)
+                    function = call.get("function")
+                    if isinstance(function, dict):
+                        call_copy["function"] = dict(function)
+                    delta_copy["tool_calls"].append(call_copy)
+            choice["delta"] = delta_copy
+        payload["choices"].append(choice)
+    return payload
+
+
+def _copy_anthropic_event(parsed: dict[str, Any]) -> dict[str, Any]:
+    """Copy only the delta and content block the Anthropic transformer edits."""
+    payload = dict(parsed)
+    delta = parsed.get("delta")
+    if isinstance(delta, dict):
+        payload["delta"] = dict(delta)
+    block = parsed.get("content_block")
+    if isinstance(block, dict):
+        payload["content_block"] = dict(block)
+    return payload
 
 
 @dataclass(frozen=True)
@@ -670,7 +716,7 @@ class BoundedStreamProxy:
             return [self._canonical_raw(raw)]
         if self._protocol == "anthropic":
             return self._transform_anthropic_event(parsed)
-        payload = copy.deepcopy(parsed)
+        payload = _copy_openai_event(parsed)
         choices = payload.get("choices")
         if isinstance(choices, list):
             for choice in choices:
@@ -700,7 +746,7 @@ class BoundedStreamProxy:
             ):
                 if isinstance(delta.get(field), str):
                     if field == "content":
-                        self._last_content_template = copy.deepcopy(template)
+                        self._last_content_template = _copy_openai_event(template)
                     settled = self._redactors.feed(f"openai:{choice_index}:{field}", delta[field])
                     delta[field] = settled
                     if field == "content":
@@ -738,7 +784,7 @@ class BoundedStreamProxy:
             function["arguments"] = settled
 
     def _transform_anthropic_event(self, parsed: dict[str, Any]) -> list[bytes]:
-        payload = copy.deepcopy(parsed)
+        payload = _copy_anthropic_event(parsed)
         event_type = payload.get("type", "message")
         index = payload.get("index", 0)
         if not isinstance(index, int):
@@ -840,7 +886,7 @@ class BoundedStreamProxy:
         if self._last_content_template is None:
             payload: dict[str, Any] = {"choices": [{"index": 0, "delta": {"content": tail}}]}
         else:
-            payload = copy.deepcopy(self._last_content_template)
+            payload = _copy_openai_event(self._last_content_template)
             for choice in payload.get("choices", []):
                 if isinstance(choice, dict) and isinstance(choice.get("delta"), dict):
                     choice["delta"]["content"] = tail
