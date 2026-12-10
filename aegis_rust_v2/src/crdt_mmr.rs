@@ -1070,11 +1070,12 @@ mod tests {
     /// nothing.
     #[test]
     fn a_clock_above_the_wire_ceiling_is_refused_by_our_own_encoder() {
-        // A leaf's clock is its writer's replica clock at append time, so the
-        // ceiling is reached by merging peers and *then* appending.
-        let mut merged = replica(0, &["seed"]);
-        for writer in 1..MAX_CLOCK_ENTRIES {
-            merged = merged.join(&replica(writer, &["seed"]));
+        // Build the smallest state at the ceiling directly. Thousands of joins
+        // made this encoder test quadratic without adding boundary coverage;
+        // join semantics and convergence are exercised independently above.
+        let mut merged = CausalMmr::new(0);
+        for writer in 0..MAX_CLOCK_ENTRIES {
+            merged.clock.clock.insert(writer, 1);
         }
         assert_eq!(merged.clock.clock.len(), MAX_CLOCK_ENTRIES as usize);
 

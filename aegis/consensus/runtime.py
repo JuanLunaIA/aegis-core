@@ -187,15 +187,24 @@ async def start_gossip(config: Any) -> GossipRuntime | None:
 
 
 def _new_accumulator(replica_id: int) -> Any:
-    """The native ``CausalMmr``, or a startup failure naming what to build.
+    """Return the native ``CausalMmr`` or fail without a Python substitute."""
 
-    The open-source distribution does not ship the commercial accumulator. The
-    feature fails closed with an explicit message instead of running a Python
-    stand-in whose roots other replicas would not compute.
-    """
-    raise GossipStartupError(
-        "gossip is not included in this distribution; it requires the native CausalMmr accumulator"
-    )
+    try:
+        import aegis_rust
+    except ImportError as exc:
+        raise GossipStartupError(
+            "gossip requires the native CausalMmr accumulator; "
+            "build the aegis_rust extension from this tree"
+        ) from exc
+    factory = getattr(aegis_rust, "CausalMmr", None)
+    if factory is None:
+        raise GossipStartupError(
+            "the installed aegis_rust extension exposes no CausalMmr binding; rebuild it"
+        )
+    try:
+        return factory(replica_id)
+    except Exception as exc:
+        raise GossipStartupError(f"could not construct native CausalMmr: {exc}") from exc
 
 
 def _build_server(

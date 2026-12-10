@@ -21,11 +21,11 @@ py/side-effect-in-assert).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from aegis.consensus.runtime import GossipStartupError, describe, start_gossip
+from aegis.consensus.runtime import GossipStartupError, _new_accumulator, describe, start_gossip
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from pathlib import Path
@@ -117,3 +117,28 @@ class TestMisconfigurationIsLoud:
         """
         with pytest.raises(GossipStartupError, match="requires mutual TLS"):
             await start_gossip(_Config())
+
+
+def test_new_accumulator_uses_the_native_causal_mmr_binding() -> None:
+    accumulator = _new_accumulator(7)
+
+    assert type(accumulator).__name__ == "CausalMmr"
+    accumulator.append(b"native-binding-proof")
+    assert accumulator.root != "0" * 64
+
+
+def test_new_accumulator_fails_closed_without_the_native_binding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import builtins
+
+    original = builtins.__import__
+
+    def reject(name: str, *args: Any, **kwargs: Any) -> Any:
+        if name == "aegis_rust":
+            raise ImportError("native extension absent")
+        return original(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", reject)
+    with pytest.raises(GossipStartupError, match="native CausalMmr"):
+        _new_accumulator(7)
