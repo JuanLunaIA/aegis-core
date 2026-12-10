@@ -241,7 +241,7 @@ class LDAPAuthenticator:
         if not _LDAP3_AVAILABLE:
             raise LDAPConfigError(
                 "ldap3 is required for LDAP authentication. "
-                "Install it with: pip install 'aegis-core[ldap]'"
+                "Install it with: pip install 'aegis-latent-core[ldap]'"
             )
         self._config = config
 

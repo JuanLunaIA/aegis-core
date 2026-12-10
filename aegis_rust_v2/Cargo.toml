@@ -3,7 +3,7 @@
 # Licensed under the Apache License 2.0; see LICENSE and NOTICE.
 [package]
 name = "aegis_rust"
-version = "1.0.0"
+version = "6.0.0"
 edition = "2021"
 description = "Tier-4 Rust core: zero-copy forwarder, Aho-Corasick WAF, BLAKE3 audit chain, mmap WAL, lock-free rate limiter & session store, ML-DSA PQC signing"
 license = "Apache-2.0"

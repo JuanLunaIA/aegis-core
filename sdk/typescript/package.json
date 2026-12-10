@@ -1,6 +1,6 @@
 {
-  "name": "aegis-sdk",
-  "version": "1.0.0",
+  "name": "aegis-latent-sdk",
+  "version": "6.0.0",
   "description": "Edge-compatible Aegis MMR verification and provider instrumentation",
   "type": "module",
   "license": "Apache-2.0",

@@ -36,7 +36,7 @@ def __getattr__(name: str) -> Any:
     Lazy attribute access for optional, heavy-dependency signers.
 
     ``VaultSigner`` pulls in ``hvac`` (HashiCorp Vault client), which is an
-    optional extra (``aegis-core[vault]``). Importing it eagerly at
+    optional extra (``aegis-latent-core[vault]``). Importing it eagerly at
     package level would make the entire ``aegis_server.crypto`` package — and
     therefore the HMAC-only compliance path — fail to import when ``hvac`` is
     not installed. Resolving it on first access keeps the LocalHMACSigner path

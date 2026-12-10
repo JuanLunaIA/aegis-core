@@ -15,8 +15,8 @@
 set -euo pipefail
 
 # ── Configuration ─────────────────────────────────────────────────────────────
-AEGIS_VERSION="1.0.0"
-AEGIS_WHEEL_NAME="aegis_core-${AEGIS_VERSION}-py3-none-any.whl"
+AEGIS_VERSION="6.0.0"
+AEGIS_WHEEL_NAME="aegis_latent_core-${AEGIS_VERSION}-py3-none-any.whl"
 AEGIS_RELEASE_BASE_URL="https://github.com/JuanLunaIA/aegis-core/releases/download/v${AEGIS_VERSION}"
 AEGIS_WHEEL_URL="${AEGIS_RELEASE_BASE_URL}/${AEGIS_WHEEL_NAME}"
 AEGIS_WHEEL_SHA256_URL="${AEGIS_WHEEL_URL}.sha256"
@@ -166,7 +166,7 @@ verify_sha256 "${WHEEL_PATH}" "${SIDECAR_PATH}"
 success "Release wheel SHA-256 verified."
 info "Installing the verified Aegis Core v${AEGIS_VERSION} wheel..."
 if "${INSTALL_DEV}"; then
-    pip install "aegis-core[dev] @ file://${WHEEL_PATH}"
+    pip install "aegis-latent-core[dev] @ file://${WHEEL_PATH}"
 else
     pip install "${WHEEL_PATH}"
 fi

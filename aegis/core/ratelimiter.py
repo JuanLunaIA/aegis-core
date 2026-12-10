@@ -74,7 +74,7 @@ class InMemoryRateLimiter:
                 logger.warning(
                     "cachetools not installed — InMemoryRateLimiter will grow unbounded "
                     "under high client-ID cardinality. "
-                    "Install with: pip install 'aegis-core[ratelimit]'"
+                    "Install with: pip install 'aegis-latent-core[ratelimit]'"
                 )
                 InMemoryRateLimiter._WARN_ONCE = True
             self._buckets = {}

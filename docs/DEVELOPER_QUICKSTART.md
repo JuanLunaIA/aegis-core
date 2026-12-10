@@ -1,7 +1,7 @@
 # Developer Quickstart — Aegis Core
 
 **Last verified:** 2026-11-23 UTC
-**Source baseline:** `1.0.0` — checked-out source metadata synchronized at `1.0.0`. External release status always requires independent readback, recorded in `the repository` §1.0f.
+**Source baseline:** `6.0.0` — checked-out source metadata synchronized at `6.0.0`. External release status always requires independent readback, recorded in `the repository` §1.0f.
 **Retained evidence baseline:** previously published `v3.1.0` artifacts; retained measurements remain historical
 **Distribution verification:** confirm the signed tag, release assets, registry versions, OCI digest, and attestations before using a registry install
 
@@ -27,9 +27,9 @@ is on PyPI and was read back on 2026-09-04; see
 [Release Status §1.0](RELEASE_STATUS.md) for the digests.
 
 ```bash
-pip install aegis-core     # engine: aegis.wrap() plus the aegis / aegis-server CLIs
-pip install aegis-sdk      # verifier only
-npm  install aegis-sdk     # verifier only, TypeScript
+pip install aegis-latent-core     # engine: aegis.wrap() plus the aegis / aegis-server CLIs
+pip install aegis-latent-sdk      # verifier only
+npm  install aegis-latent-sdk     # verifier only, TypeScript
 ```
 
 One package carries both deployment shapes. Embedded, in a process that already
@@ -132,7 +132,7 @@ A full local suite is `python -m pytest -q`. Its result depends on the interpret
 
 ## Work on the Python SDK from source
 
-The Python distribution metadata name is `aegis-sdk`; the import package is `aegis_sdk`. Install the local SDK path rather than assuming PyPI availability:
+The Python distribution metadata name is `aegis-latent-sdk`; the import package is `aegis_sdk`. Install the local SDK path rather than assuming PyPI availability:
 
 ```bash
 python -m pip install -e './sdk/python[dev]'
@@ -156,7 +156,7 @@ The provider extras installed by `[dev]` are bounded to the dependency ranges an
 (cd dashboard && npm ci --ignore-scripts && npm run check)
 ```
 
-The local TypeScript package metadata is `aegis-sdk`; the dashboard is private. These commands consume the committed lockfiles and do not imply npm publication or a deployed dashboard.
+The local TypeScript package metadata is `aegis-latent-sdk`; the dashboard is private. These commands consume the committed lockfiles and do not imply npm publication or a deployed dashboard.
 
 ## Work on the Rust extension from source
 

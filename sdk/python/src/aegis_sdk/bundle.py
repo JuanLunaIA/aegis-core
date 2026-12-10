@@ -558,7 +558,7 @@ def _verify_into(
                     "manifest_signature",
                     "skip",
                     "signature NOT checked: the 'cryptography' package is not installed "
-                    "(pip install 'aegis-sdk[verify]')",
+                    "(pip install 'aegis-latent-sdk[verify]')",
                 )
             )
         elif not outcome:

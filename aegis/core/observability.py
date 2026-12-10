@@ -9,14 +9,14 @@ an observable environment.
 
 Prometheus
 ----------
-pip install prometheus-client           # or aegis-core[metrics]
+pip install prometheus-client           # or aegis-latent-core[metrics]
 Metrics are registered at module import. Expose them via /metrics by calling
 attach_prometheus_endpoint(app) in create_app().
 
 OpenTelemetry
 -------------
 pip install opentelemetry-sdk opentelemetry-exporter-otlp-proto-grpc
-                                        # or aegis-core[otel]
+                                        # or aegis-latent-core[otel]
 Set OTEL_EXPORTER_OTLP_ENDPOINT before starting. Call setup_otel() once during
 the lifespan to configure the trace provider.
 

@@ -32,8 +32,8 @@ spec:
                   type: string
                   minLength: 1
                   pattern: '^(?:[^@]+@sha256:[0-9a-fA-F]{64}|[^@]+:[A-Za-z0-9_][A-Za-z0-9._-]{0,127})$'
-                  default: "ghcr.io/juanlunaia/aegis-core:1.0.0"
-                  description: "Aegis workload image; the v1.0.0 release workflow publishes this tag and a digest pin remains preferred"
+                  default: "ghcr.io/juanlunaia/aegis-core:6.0.0"
+                  description: "Aegis workload image; use the source-compatible 6.0.0 tag or, preferably, a digest pin"
                 allowLatestImage:
                   type: boolean
                   default: false

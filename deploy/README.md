@@ -6,10 +6,10 @@ at `aegis-latent-core`, the legacy commercial tree, or its GitHub repository.
 ## Release identity
 
 - Source: `https://github.com/JuanLunaIA/aegis-core`
-- Package metadata: `aegis-core` version `1.0.0`
+- Package metadata: `aegis-latent-core` version `6.0.0`
 - Python: 3.11+
 - License: Apache-2.0
-- Container image name: `ghcr.io/juanlunaia/aegis-core:1.0.0`
+- Container image name: `ghcr.io/juanlunaia/aegis-core:6.0.0`
 
 > The PyPI name `aegis-core` is currently owned by an unrelated package.
 > Do not claim `pip install aegis-core` installs this project. Install from the
@@ -22,7 +22,7 @@ at `aegis-latent-core`, the legacy commercial tree, or its GitHub repository.
 python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install "git+https://github.com/JuanLunaIA/aegis-core.git@v1.0.0"
+python -m pip install "git+https://github.com/JuanLunaIA/aegis-core.git@v6.0.0"
 python -m pip check
 aegis --help
 ```
@@ -44,14 +44,14 @@ python -m pip check
 ```bash
 cd aegis-core
 python -m build --wheel
-python -m pip install dist/aegis_core-1.0.0-py3-none-any.whl
+python -m pip install dist/aegis_latent_core-6.0.0-py3-none-any.whl
 ```
 
 Verify the wheel belongs to this source commit:
 
 ```bash
-python -m pip show aegis-core
-sha256sum dist/aegis_core-1.0.0-py3-none-any.whl
+python -m pip show aegis-latent-core
+sha256sum dist/aegis_latent_core-6.0.0-py3-none-any.whl
 ```
 
 ## 3. Run the gateway
@@ -76,7 +76,7 @@ terminator. Do not call a loopback development process a production deployment.
 
 ```bash
 cd aegis-core
-docker build -f deploy/docker/Dockerfile -t ghcr.io/juanlunaia/aegis-core:1.0.0 .
+docker build -f deploy/docker/Dockerfile -t ghcr.io/juanlunaia/aegis-core:6.0.0 .
 docker run --rm \
   --read-only \
   --cap-drop=ALL \
@@ -85,7 +85,7 @@ docker run --rm \
   -p 127.0.0.1:8080:8080 \
   --env-file .env \
   -v aegis-wal:/data \
-  ghcr.io/juanlunaia/aegis-core:1.0.0
+  ghcr.io/juanlunaia/aegis-core:6.0.0
 ```
 
 The image's default posture is strict. It fails closed when required secrets,
@@ -118,7 +118,7 @@ kubectl create secret generic aegis-keys \
   --from-literal=AEGIS_SIGNING_KEY=...
 helm upgrade --install aegis-core deploy/helm \
   --set aegis.backendUrl=https://api.your-provider.example/v1 \
-  --set image.tag=1.0.0
+  --set image.tag=6.0.0
 kubectl rollout status statefulset/aegis-core
 ```
 

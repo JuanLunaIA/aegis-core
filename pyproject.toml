@@ -6,8 +6,8 @@ requires = ["hatchling==1.28.0"]
 build-backend = "hatchling.build"
 
 [project]
-name = "aegis-core"
-version = "1.0.0"
+name = "aegis-latent-core"
+version = "6.0.0"
 description = "Fail-closed evidence gateway for LLM inference pipelines"
 readme = "README.md"
 license = "Apache-2.0"
@@ -65,7 +65,7 @@ storage-postgres = ["asyncpg>=0.29.0"]
 storage-dynamodb = ["aioboto3>=13.0.0"]
 storage-s3 = ["boto3>=1.35.0"]
 storage-all = [
-    "aegis-core[storage-sqlite,storage-postgres,storage-dynamodb,storage-s3]",
+    "aegis-latent-core[storage-sqlite,storage-postgres,storage-dynamodb,storage-s3]",
 ]
 # ── Enterprise connectors ────────────────────────────────────────────────────
 # The Splunk HEC and Vault Transit connectors need only httpx, which is already
@@ -143,7 +143,7 @@ dev = [
 # mypy, bandit, pip-audit and hypothesis into a runtime install. Contributors
 # install `.[dev]` explicitly, as CI does.
 all = [
-    "aegis-core[storage-all,vault,oidc,gpu,metrics,otel,pqc]",
+    "aegis-latent-core[storage-all,vault,oidc,gpu,metrics,otel,pqc]",
 ]
 
 [project.scripts]
