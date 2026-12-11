@@ -1,0 +1,80 @@
+{
+  "algorithm": "sha256-asciihex",
+  "new_count": 19,
+  "new_peaks": [
+    {
+      "hash": "4ff50c13da05b0b7bb1ac7ed8cf2527e1f6f117b73415c2dd2f07f20bbf65ed1",
+      "height": 4
+    },
+    {
+      "hash": "70ce75296b7dcffb1fe5e83f6e68b05ad81f0196af6aab333fa3d060f6364aec",
+      "height": 1
+    },
+    {
+      "hash": "30c1e603cd50bb1173f9efe9220e67fd995ba6650bf2cdc1f6b3f2e3ff7a7d01",
+      "height": 0
+    }
+  ],
+  "new_root": "d3851cda68727ab8bdb1e9d1ad20bd108546e9a4dd61cc9570d867926ecf44ad",
+  "old_count": 7,
+  "old_peaks": [
+    {
+      "hash": "a15d6092e1c6ebf7a4857829a2c7a8392d135ad4433813a8a9bd9ed07b2095e5",
+      "height": 2
+    },
+    {
+      "hash": "f87b80c3ae12e17c70edcf7b0ae1e130827b5454e71c3be2035b0c5ceb56efd7",
+      "height": 1
+    },
+    {
+      "hash": "e69400569b10a86082406a1e4ad47e3ae2cfe3b451ec33b0e8eb780071e8be7e",
+      "height": 0
+    }
+  ],
+  "old_root": "8b30239418c99d30b2ffa51b497f0dba80ac9aa1528ce4284a550f17c1a62623",
+  "paths": [
+    [
+      {
+        "direction": "R",
+        "sibling_hash": "ed7e04634a7842047e294550d8a6cac9257cef2d0a7cc969178b2ab03c8ef346"
+      },
+      {
+        "direction": "R",
+        "sibling_hash": "369f726611433d64e3b44f67b0344cb8ece773f8b3b9b4381adfebc1c9955aeb"
+      }
+    ],
+    [
+      {
+        "direction": "R",
+        "sibling_hash": "42b4915d98b60c90eb22204074167564628eb6f04a2834661ba3fda9f208cc94"
+      },
+      {
+        "direction": "L",
+        "sibling_hash": "a15d6092e1c6ebf7a4857829a2c7a8392d135ad4433813a8a9bd9ed07b2095e5"
+      },
+      {
+        "direction": "R",
+        "sibling_hash": "369f726611433d64e3b44f67b0344cb8ece773f8b3b9b4381adfebc1c9955aeb"
+      }
+    ],
+    [
+      {
+        "direction": "R",
+        "sibling_hash": "b5d53c9a91128e24ac0a87128dd13095e44c37876ac1913de56f2f6c6339ea3e"
+      },
+      {
+        "direction": "L",
+        "sibling_hash": "f87b80c3ae12e17c70edcf7b0ae1e130827b5454e71c3be2035b0c5ceb56efd7"
+      },
+      {
+        "direction": "L",
+        "sibling_hash": "a15d6092e1c6ebf7a4857829a2c7a8392d135ad4433813a8a9bd9ed07b2095e5"
+      },
+      {
+        "direction": "R",
+        "sibling_hash": "369f726611433d64e3b44f67b0344cb8ece773f8b3b9b4381adfebc1c9955aeb"
+      }
+    ]
+  ],
+  "version": "aegis-mmr-consistency-v1"
+}

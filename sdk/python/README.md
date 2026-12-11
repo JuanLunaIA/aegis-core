@@ -14,7 +14,7 @@
 pip install -e ./sdk/python
 ```
 
-> **Registry caution.** PyPI carries `aegis-sdk` at `5.0.3` (read back 2026-10-30). This source tree is `5.0.3`; the SDK is Apache-2.0, while the gateway, control plane and dashboard use the Apache License 2.0. The *gateway* distribution on PyPI (`aegis-core`) is published at `5.0.3`, so install the package you actually need and check the version. See [Release Status](../../docs/RELEASE_STATUS.md).
+> **Registry caution.** This source tree is the Apache-2.0 `aegis-latent-sdk` distribution at `6.0.0`. The similarly named `aegis-sdk` distribution is not this package; check the distribution name and version instead of assuming they are interchangeable. See [Release Status](../../docs/RELEASE_STATUS.md).
 
 Requires Python 3.11 or newer.
 
@@ -103,6 +103,32 @@ aegis-sdk verify bundle.zip --public-key operator-ed25519.pub.pem --trusted-root
 > **`INCOMPLETE` is not a pass.** Without the signature, the digests detect corruption, not tampering: whoever can rewrite a record can rewrite the manifest beside it. The public key must reach you **out of band** — the bundle deliberately does not carry it, since a key read from the archive being checked authenticates nothing. Supplying a key to a bundle that has no signature fails, so a stripped signature cannot pass.
 
 Not checked: per-node signatures, the CBOR slice and PDF beyond their digests, and whether a root is one you should trust — `--trusted-root` compares the terminal root with one you already hold.
+
+### Detached signatures, consistency, timestamps and Capture disclosures
+
+All modes below are offline and use the same exit convention: `0 VERIFIED`, `1 FAILED`, `2` unusable input, `3 INCOMPLETE` when the required backend or external trust input was not checked.
+
+```bash
+# Exact message bytes + an out-of-band key. ML-DSA-65 requires aegis_rust.
+aegis-sdk verify --detached-signature message.sig --message message.bin \
+  --algorithm ed25519 --public-key ed25519-public.hex
+aegis-sdk verify --detached-signature message.sig --message message.bin \
+  --algorithm ml-dsa-65 --public-key ml-dsa-65-public.hex
+
+# Both roots must come from independently trusted checkpoints.
+aegis-sdk verify --consistency consistency.json \
+  --old-root <old-64-hex> --trusted-root <new-64-hex>
+
+# OpenSSL verifies the exact TSQ binding and the CMS certificate path.
+aegis-sdk verify --timestamp-request request.tsq --timestamp-response response.tsr \
+  --ca-file trusted-ca.pem [--untrusted chain.pem]
+
+# Capture record and coverage roots are independent trust inputs.
+aegis-sdk verify --selective capture-selective.json \
+  --trusted-root <records-64-hex> --trusted-coverage-root <coverage-64-hex>
+```
+
+For Capture, a self-contained bundle with no external roots can be internally consistent, but the result is `INCOMPLETE`, not `VERIFIED`. `receiptMatched` means receipt metadata matches the disclosed ledger summary; it is not a receipt-signature verification. Consistency proofs bind every old peak to its exact position in the new tree; the legacy peak-list-only API is not used by this CLI mode.
 
 ### `aegis-sdk audit <gateway_url>`
 

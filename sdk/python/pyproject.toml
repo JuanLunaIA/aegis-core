@@ -34,7 +34,7 @@ Issues = "https://github.com/JuanLunaIA/aegis-core/issues"
 aegis-sdk = "aegis_sdk.cli:main"
 
 [project.optional-dependencies]
-openai = ["openai>=2.52,<3", "httpx>=0.27,<1"]
+openai = ["openai>=2.52,<4", "httpx>=0.27,<1"]
 anthropic = ["anthropic>=1,<2"]
 # Only the manifest-signature step of `aegis-sdk verify` needs this; digests,
 # CIDs and MMR proofs are checked with the standard library. Without it the

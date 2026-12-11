@@ -1,0 +1,121 @@
+{
+  "format": "aegis-selective/v1",
+  "profile": "sdk-fixture-profile",
+  "generatedAt": "2026-12-11T00:00:00.000Z",
+  "ledger": {
+    "count": 5,
+    "head": "e450c30721e5e98ef03bad96e989dd80ece1d31eb5b1d7dd36d6363d26019c98",
+    "merkleRoot": "1d48eb240e1c3da38ddd10c4ddde7b901be7f4c0e205f8da2ec6537b31d62896",
+    "coverageCount": 3,
+    "coverageHead": "42341858e453fb97f039ecbe2120e2c0454ac84e31d8b05b08f25fab3da2a0c7",
+    "coverageMerkleRoot": "465b7bb83cd51191becf9ab7eda83f9e4cdd870c417719a43d6d24520ec7d914"
+  },
+  "records": [
+    {
+      "index": 1,
+      "record": {
+        "ts": 1800000000001,
+        "host": "claude.ai",
+        "url": "https://claude.ai/c/sdk-fixture",
+        "session": "sdk-fixture",
+        "role": "assistant",
+        "text": "Mensaje selectivo 1 — café",
+        "adapter": "claude",
+        "confidence": "alta",
+        "late": false,
+        "gapSeq": null,
+        "v": 1,
+        "payloadHash": "929810c36b552d168eee950e3d5cf621f0300e593e80a334c884d8d21e8abb81",
+        "prevHash": "2c080c2cfed2629c4d4c599979d175b3c8449003514f95d9c1b2989f7a26c557",
+        "chainHash": "8378abc7ce46c65220d160f1c84726f19edbc68e7c4744778ceb826e9ed38cbe"
+      },
+      "proof": {
+        "root": "1d48eb240e1c3da38ddd10c4ddde7b901be7f4c0e205f8da2ec6537b31d62896",
+        "path": [
+          {
+            "hash": "a4e6b937a3e933fbe2c0f7d8cc05336fb5fb6e94242d25e14f127311aed46506",
+            "left": true
+          },
+          {
+            "hash": "14af02b4f5cecfcd57d9fb76c2bfb001491a94bb97f08f885a7dbfabee3bc33c",
+            "left": false
+          },
+          {
+            "hash": "3cda73b7de1de9623d628ef2da94218e5476d1b2b99210e2052bbac39690121e",
+            "left": false
+          }
+        ]
+      }
+    },
+    {
+      "index": 3,
+      "record": {
+        "ts": 1800000000003,
+        "host": "claude.ai",
+        "url": "https://claude.ai/c/sdk-fixture",
+        "session": "sdk-fixture",
+        "role": "assistant",
+        "text": "Mensaje selectivo 3 — café",
+        "adapter": "claude",
+        "confidence": "alta",
+        "late": false,
+        "gapSeq": null,
+        "v": 1,
+        "payloadHash": "3a274f5dd3e9af74db6c0aadf7048ebeb702e62c0c1a92091fd77ff2c25f4f94",
+        "prevHash": "5218da0550afec01128d606f6d8c7eb778c70d409648dff6510f8e897ea01185",
+        "chainHash": "1966494e94c0e1ae8460c3ba602de0be1524675565f30eaa74870b7806ed3861"
+      },
+      "proof": {
+        "root": "1d48eb240e1c3da38ddd10c4ddde7b901be7f4c0e205f8da2ec6537b31d62896",
+        "path": [
+          {
+            "hash": "af94b99a40e698a7a541a2473540495ca06721d7a905abdbdd6a0bbdc0e164fe",
+            "left": true
+          },
+          {
+            "hash": "429e37e660ebc56368fb67ba8341e18ff519a79320338f0bd072e388d1f4b929",
+            "left": true
+          },
+          {
+            "hash": "3cda73b7de1de9623d628ef2da94218e5476d1b2b99210e2052bbac39690121e",
+            "left": false
+          }
+        ]
+      }
+    }
+  ],
+  "coverage": [
+    {
+      "index": 1,
+      "event": {
+        "ts": 1800000000001,
+        "kind": "pause",
+        "profile": "sdk-fixture-profile",
+        "host": "claude.ai",
+        "url": "https://claude.ai/c/sdk-fixture",
+        "session": "sdk-fixture",
+        "adapter": "claude",
+        "domCount": 5,
+        "tailHash": "e450c30721e5e98ef03bad96e989dd80ece1d31eb5b1d7dd36d6363d26019c98",
+        "v": 1,
+        "payloadHash": "da706915c0a68c87667338f4a4b85f1cc672337ec3c680b1f63cbc52a8cdc3f2",
+        "prevHash": "61df8b3f518715b988248c81e51cf9a3cd1ed9a54af5cc2858c3563bcc8086c4",
+        "chainHash": "77ab5112d297c9f1e2787d28c1654ca9dc6ca4212911074b8aba9b06b5eb1c10"
+      },
+      "proof": {
+        "root": "465b7bb83cd51191becf9ab7eda83f9e4cdd870c417719a43d6d24520ec7d914",
+        "path": [
+          {
+            "hash": "781dc98bb15993e4a819207096adaac2fbc6ec50a642b36bdfbec2fe8bdbf178",
+            "left": true
+          },
+          {
+            "hash": "e868dc1041b827d2a7c2b970a848fe1c1b082b93c14e38aaf9d1f7246e0c6819",
+            "left": false
+          }
+        ]
+      }
+    }
+  ],
+  "receipts": []
+}

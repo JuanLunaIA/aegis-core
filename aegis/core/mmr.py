@@ -98,6 +98,7 @@ _HASH_SCHEMES: frozenset[str] = frozenset({HASH_SCHEME_V1, HASH_SCHEME_V2})
 
 MMR_PROOF_VERSION_V1: str = "aegis-mmr-inclusion-v1"
 MMR_PROOF_VERSION_V2: str = "aegis-mmr-inclusion-v2"
+MMR_CONSISTENCY_VERSION_V1: str = "aegis-mmr-consistency-v1"
 MMR_ALGORITHM_V1: str = "sha256-asciihex"
 MMR_ALGORITHM_V2: str = "sha256-binary-domain-separated"
 
@@ -303,6 +304,104 @@ class MMRInclusionProofV1:
             peaks=peaks,
             root=decode(value["root"]),
         )
+
+
+@dataclass(frozen=True)
+class MMRConsistencyProofV1:
+    """Self-contained proof that ``new_count`` extends ``old_count``.
+
+    Every old peak carries its path to the current peak that contains it. The
+    verifier derives all positions from the two leaf counts; no array index or
+    tree shape supplied by the prover is trusted.
+    """
+
+    version: str
+    algorithm: str
+    old_count: int
+    new_count: int
+    old_root: str
+    new_root: str
+    old_peaks: tuple[MMRPeak, ...]
+    new_peaks: tuple[MMRPeak, ...]
+    paths: tuple[tuple[MMRProofStep, ...], ...]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "version": self.version,
+            "algorithm": self.algorithm,
+            "old_count": self.old_count,
+            "new_count": self.new_count,
+            "old_root": self.old_root,
+            "new_root": self.new_root,
+            "old_peaks": [asdict(peak) for peak in self.old_peaks],
+            "new_peaks": [asdict(peak) for peak in self.new_peaks],
+            "paths": [[asdict(step) for step in path] for path in self.paths],
+        }
+
+    @classmethod
+    def from_dict(cls, value: dict[str, Any]) -> MMRConsistencyProofV1:
+        required = {
+            "version",
+            "algorithm",
+            "old_count",
+            "new_count",
+            "old_root",
+            "new_root",
+            "old_peaks",
+            "new_peaks",
+            "paths",
+        }
+        if not isinstance(value, dict) or set(value) != required:
+            raise ValueError("MMR consistency proof fields do not match the schema")
+        for name in ("old_count", "new_count"):
+            if not isinstance(value[name], int) or isinstance(value[name], bool):
+                raise ValueError(f"MMR consistency field {name!r} must be an integer")
+
+        def peaks(items: object) -> tuple[MMRPeak, ...]:
+            if not isinstance(items, list):
+                raise ValueError("MMR consistency peaks must be a list")
+            return tuple(MMRPeak(height=item["height"], hash=item["hash"]) for item in items)
+
+        def paths(items: object) -> tuple[tuple[MMRProofStep, ...], ...]:
+            if not isinstance(items, list):
+                raise ValueError("MMR consistency paths must be a list")
+            return tuple(
+                tuple(
+                    MMRProofStep(sibling_hash=step["sibling_hash"], direction=step["direction"])
+                    for step in path
+                )
+                for path in items
+            )
+
+        return cls(
+            version=value["version"],
+            algorithm=value["algorithm"],
+            old_count=value["old_count"],
+            new_count=value["new_count"],
+            old_root=value["old_root"],
+            new_root=value["new_root"],
+            old_peaks=peaks(value["old_peaks"]),
+            new_peaks=peaks(value["new_peaks"]),
+            paths=paths(value["paths"]),
+        )
+
+
+def _consistency_heights(count: int) -> list[int]:
+    return [bit for bit in range(count.bit_length() - 1, -1, -1) if count & (1 << bit)]
+
+
+def _consistency_root(hashes: Sequence[str], v2: bool) -> str:
+    if not hashes:
+        return "0" * 64
+    if v2:
+        return v2_bagged_root([bytes.fromhex(value) for value in hashes]).hex()
+    return hashlib.sha256("".join(hashes).encode("ascii")).hexdigest()
+
+
+def _consistency_node(left: str, right: str, v2: bool) -> str:
+    if v2:
+        return v2_node_hash(bytes.fromhex(left), bytes.fromhex(right)).hex()
+    return hashlib.sha256((left + right).encode("ascii")).hexdigest()
 
 
 class MerkleMountainRange:
@@ -779,50 +878,15 @@ class MerkleMountainRange:
         return self.verify_portable_inclusion(leaf_data, portable, root)
 
     def get_consistency_proof(self, old_root: str, old_count: int) -> tuple[str, list[str]]:
-        """
-        Consistency proof: prove that the current MMR state is an append-only
-        extension of the state at ``old_count`` leaves.
-
-        Algorithm
-        ---------
-        At any leaf count N, the MMR peaks are the subtrees whose heights
-        correspond to the set bits in the binary representation of N.  A
-        consistency proof for (old_count → current_count) consists of the
-        peak hashes that were present at ``old_count`` and are still intact
-        as sub-peaks of the current MMR (the "bagged" left peaks).
-
-        This implementation records the peak state at ``old_count`` by
-        replaying the peak-height pattern from the internal node list and
-        returns those peak hashes.  The verifier can independently reconstruct
-        the old root from these hashes using the same ``get_root_hash`` formula.
-
-        Args:
-            old_root:   The root hash the verifier holds for the old state.
-                        Used for pre-validation; if it does not match the
-                        reconstructed old root the proof is invalid.
-            old_count:  Number of leaves in the old (smaller) MMR.
-
-        Returns:
-            ``(current_root, proof_hashes)`` where ``proof_hashes`` is the
-            ordered list of peak hashes at ``old_count``.  An empty list
-            means old_count == 0 (trivially consistent) or old_count ==
-            current_count (no new leaves; proof is the current peaks).
-
-        Raises:
-            ValueError: If old_count is out of range [0, leaf_count].
-        """
+        """Preserve the historical peak-list API and its error contract."""
         current_count = self._leaf_count
-
         if (
             isinstance(old_count, bool)
             or not isinstance(old_count, int)
             or not 0 <= old_count <= current_count
         ):
             raise ValueError(f"old_count={old_count} out of valid range [0, {current_count}]")
-
         current_root = self.get_root_hash()
-
-        # Trivial cases
         if old_count == 0:
             if old_root != "0" * 64:
                 raise ValueError("old_root mismatch for the empty accumulator")
@@ -830,36 +894,157 @@ class MerkleMountainRange:
         if old_count == current_count:
             if old_root != current_root:
                 raise ValueError("old_root mismatch for the current accumulator")
-            return current_root, [p.hash for p in self.peaks]
-
-        # Walk complete subtrees left-to-right, descending only into the
-        # mountain straddling the prefix boundary. No scan of all nodes.
+            return current_root, [peak.hash for peak in self.peaks]
         try:
             old_peaks = self._reconstruct_peaks_at(old_count)
         except (LookupError, RuntimeError, ValueError) as exc:
             raise ValueError("Cannot reconstruct peaks for the requested prefix") from exc
-        reconstructed_old_root = (
-            v2_bagged_root([bytes.fromhex(value) for value in old_peaks]).hex()
-            if self.hash_scheme == HASH_SCHEME_V2
-            else hashlib.sha256("".join(old_peaks).encode()).hexdigest()
-        )
-        if reconstructed_old_root != old_root:
+        if _consistency_root(old_peaks, self.hash_scheme == HASH_SCHEME_V2) != old_root:
             raise ValueError("old_root mismatch for the requested prefix")
-
         return current_root, old_peaks
 
-    def _reconstruct_peaks_at(self, target_count: int) -> list[str]:
-        """
-        Reconstruct prefix peaks in O(log N) by descending the one mountain
-        that straddles the boundary. A restored peak cannot be split unless
-        its interior is retained; refuse instead of fabricating that history.
+    def get_portable_consistency_proof(
+        self, old_root: str, old_count: int
+    ) -> MMRConsistencyProofV1:
+        """Prove every old peak is retained at its exact prefix position."""
+        current_count = self._leaf_count
+        if (
+            isinstance(old_count, bool)
+            or not isinstance(old_count, int)
+            or not 0 <= old_count <= current_count
+        ):
+            raise ValueError(f"old_count={old_count} out of valid range [0, {current_count}]")
+        if not _is_sha256_hex(old_root):
+            raise ValueError("old_root must be a lowercase SHA-256 hex digest")
+        try:
+            old_nodes = self._reconstruct_peak_nodes_at(old_count)
+        except (LookupError, RuntimeError, ValueError) as exc:
+            raise ValueError("Cannot reconstruct peaks for the requested prefix") from exc
+        old_hashes = [node.hash for node in old_nodes]
+        v2 = self.hash_scheme == HASH_SCHEME_V2
+        if _consistency_root(old_hashes, v2) != old_root:
+            raise ValueError("old_root mismatch for the requested prefix")
+        current_peaks = sorted(self.peaks, key=lambda peak: peak.height, reverse=True)
+        return MMRConsistencyProofV1(
+            version=MMR_CONSISTENCY_VERSION_V1,
+            algorithm=MMR_ALGORITHM_V2 if v2 else MMR_ALGORITHM_V1,
+            old_count=old_count,
+            new_count=current_count,
+            old_root=old_root,
+            new_root=self.get_root_hash(),
+            old_peaks=tuple(MMRPeak(node.height, node.hash) for node in old_nodes),
+            new_peaks=tuple(MMRPeak(node.height, node.hash) for node in current_peaks),
+            paths=tuple(self._path_to_current_peak(node) for node in old_nodes),
+        )
 
-        Returns peak hashes ordered by height descending (canonical order for root).
-        """
+    def _path_to_current_peak(self, node: MMRNode) -> tuple[MMRProofStep, ...]:
+        path: list[MMRProofStep] = []
+        current = node
+        while current.parent is not None:
+            parent = self.nodes[current.parent]
+            if parent.left is None or parent.right is None:
+                raise ValueError("Cannot prove consistency through an incomplete parent")
+            if current.index == parent.left:
+                path.append(MMRProofStep(self.nodes[parent.right].hash, "R"))
+            else:
+                path.append(MMRProofStep(self.nodes[parent.left].hash, "L"))
+            current = parent
+        return tuple(path)
+
+    @staticmethod
+    def verify_portable_consistency(
+        proof: MMRConsistencyProofV1, trusted_old_root: str, trusted_new_root: str
+    ) -> bool:
+        """Verify counts, both trusted roots, and every old-to-new peak path."""
+        try:
+            return MerkleMountainRange._verify_consistency_document(
+                proof, trusted_old_root, trusted_new_root
+            )
+        except (IndexError, KeyError, TypeError, ValueError):
+            return False
+
+    @staticmethod
+    def _verify_consistency_document(
+        proof: MMRConsistencyProofV1, trusted_old_root: str, trusted_new_root: str
+    ) -> bool:
+        if proof.version != MMR_CONSISTENCY_VERSION_V1:
+            return False
+        if proof.algorithm not in {MMR_ALGORITHM_V1, MMR_ALGORITHM_V2}:
+            return False
+        v2 = proof.algorithm == MMR_ALGORITHM_V2
+        for count in (proof.old_count, proof.new_count):
+            if not isinstance(count, int) or isinstance(count, bool):
+                return False
+        if not 0 <= proof.old_count <= proof.new_count:
+            return False
+        if not _is_sha256_hex(trusted_old_root) or not _is_sha256_hex(trusted_new_root):
+            return False
+        if proof.old_root != trusted_old_root or proof.new_root != trusted_new_root:
+            return False
+        if [peak.height for peak in proof.old_peaks] != _consistency_heights(proof.old_count):
+            return False
+        if [peak.height for peak in proof.new_peaks] != _consistency_heights(proof.new_count):
+            return False
+        if len(proof.paths) != len(proof.old_peaks):
+            return False
+        if any(not _is_sha256_hex(peak.hash) for peak in (*proof.old_peaks, *proof.new_peaks)):
+            return False
+        if _consistency_root([peak.hash for peak in proof.old_peaks], v2) != trusted_old_root:
+            return False
+        if _consistency_root([peak.hash for peak in proof.new_peaks], v2) != trusted_new_root:
+            return False
+        return MerkleMountainRange._verify_consistency_paths(proof, v2)
+
+    @staticmethod
+    def _verify_consistency_paths(proof: MMRConsistencyProofV1, v2: bool) -> bool:
+        old_offset = 0
+        new_offset = 0
+        new_index = 0
+        for old_peak, path in zip(proof.old_peaks, proof.paths, strict=True):
+            old_size = 1 << old_peak.height
+            while (
+                new_index < len(proof.new_peaks)
+                and new_offset + (1 << proof.new_peaks[new_index].height) <= old_offset
+            ):
+                new_offset += 1 << proof.new_peaks[new_index].height
+                new_index += 1
+            if new_index >= len(proof.new_peaks):
+                return False
+            new_peak = proof.new_peaks[new_index]
+            new_size = 1 << new_peak.height
+            if not new_offset <= old_offset or old_offset + old_size > new_offset + new_size:
+                return False
+            if len(path) != new_peak.height - old_peak.height:
+                return False
+            current_hash = old_peak.hash
+            relative = old_offset - new_offset
+            for level, step in enumerate(path, start=old_peak.height):
+                if not _is_sha256_hex(step.sibling_hash) or step.direction not in {"L", "R"}:
+                    return False
+                expected = "R" if ((relative >> level) & 1) == 0 else "L"
+                if step.direction != expected:
+                    return False
+                left, right = (
+                    (current_hash, step.sibling_hash)
+                    if step.direction == "R"
+                    else (step.sibling_hash, current_hash)
+                )
+                current_hash = _consistency_node(left, right, v2)
+            if current_hash != new_peak.hash:
+                return False
+            old_offset += old_size
+        return old_offset == proof.old_count
+
+    def _reconstruct_peaks_at(self, target_count: int) -> list[str]:
+        """Return canonical prefix hashes without retaining interior copies."""
+        return [node.hash for node in self._reconstruct_peak_nodes_at(target_count)]
+
+    def _reconstruct_peak_nodes_at(self, target_count: int) -> list[MMRNode]:
+        """Reconstruct prefix peaks in O(log N), refusing pruned history."""
         if not 0 <= target_count <= self._leaf_count:
             raise ValueError("Cannot reconstruct peaks outside the current tree")
         remaining = target_count
-        result: list[str] = []
+        result: list[MMRNode] = []
         stack = list(reversed(self.peaks))
         while remaining and stack:
             node = stack.pop()
@@ -867,7 +1052,7 @@ class MerkleMountainRange:
                 raise ValueError("Cannot reconstruct peaks from detached nodes")
             size = 1 << node.height
             if size <= remaining:
-                result.append(node.hash)
+                result.append(node)
                 remaining -= size
             else:
                 if node.left is None or node.right is None:
@@ -931,6 +1116,19 @@ try:
 
             def get_consistency_proof(self, old_root: str, old_count: int) -> tuple[str, list[str]]:
                 return self._py.get_consistency_proof(old_root, old_count)
+
+            def get_portable_consistency_proof(
+                self, old_root: str, old_count: int
+            ) -> MMRConsistencyProofV1:
+                return self._py.get_portable_consistency_proof(old_root, old_count)
+
+            @staticmethod
+            def verify_portable_consistency(
+                proof: MMRConsistencyProofV1, trusted_old_root: str, trusted_new_root: str
+            ) -> bool:
+                return MerkleMountainRange.verify_portable_consistency(
+                    proof, trusted_old_root, trusted_new_root
+                )
 
         mmr_manager: RustBackedMMR | MerkleMountainRange = RustBackedMMR()
     else:

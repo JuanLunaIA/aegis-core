@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 import httpx
 import openai
@@ -55,7 +55,9 @@ class OpenAI(openai.OpenAI):
             api_key=aegis_api_key,
             base_url=normalize_gateway_url(gateway_url, openai=True),
             default_headers=headers,
-            http_client=http_client,
+            # OpenAI 2 types httpx; OpenAI 3 types httpx2 but accepts the
+            # legacy client protocol at runtime (covered by MockTransport tests).
+            http_client=cast(Any, http_client),
             **kwargs,
         )
 
@@ -100,6 +102,8 @@ class AsyncOpenAI(openai.AsyncOpenAI):
             api_key=aegis_api_key,
             base_url=normalize_gateway_url(gateway_url, openai=True),
             default_headers=headers,
-            http_client=http_client,
+            # OpenAI 2 types httpx; OpenAI 3 types httpx2 but accepts the
+            # legacy client protocol at runtime (covered by MockTransport tests).
+            http_client=cast(Any, http_client),
             **kwargs,
         )
