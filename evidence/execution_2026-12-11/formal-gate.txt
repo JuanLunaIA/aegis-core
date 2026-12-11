@@ -1,0 +1,114 @@
+z3_version=Z3 version 4.16.0 - 64 bit
+lean_version=Lean (version 4.33.0, x86_64-unknown-linux-gnu, commit d8b18978322de05a8f3dba51ef03cf5461676c17, Release)
+tla_jar_sha256=f2f243b0a8207e164e7291ef14d0c1fae7be9c7ff00f3b613a72fc407ac4e22a
+tla_source_revision=308bdb6df1b3f4e3cea97d274c9624d41c70d884
+z3_proof=aegis_invariants expected="sat unsat unsat unsat unsat unsat sat sat" actual="sat unsat unsat unsat unsat unsat sat sat"
+z3_proof=aegis_stream_buffer expected="sat unsat unsat sat unsat sat" actual="sat unsat unsat sat unsat sat"
+'AegisVerification.reachable_states_satisfy_invariant' depends on axioms: [propext]
+'AegisVerification.failed_requests_emit_nothing' depends on axioms: [propext]
+'AegisVerification.refused_requests_emit_nothing' depends on axioms: [propext]
+'AegisVerification.admission_requires_healthy' depends on axioms: [propext]
+'AegisVerification.durability_requires_healthy_commit' depends on axioms: [propext]
+'AegisVerification.fault_clears_only_by_repair' does not depend on any axioms
+'AegisVerification.emission_is_reachable' does not depend on any axioms
+'AegisVerification.commit_failure_is_reachable' does not depend on any axioms
+'AegisVerification.refusal_and_recovery_are_reachable' does not depend on any axioms
+lean_result=verified theorems=9
+tlc_model=aegis_invariants config=aegis_invariants.cfg expect=no_error
+TLC2 Version 2026.12.11.044615 (rev: 308bdb6)
+Running breadth-first search Model-Checking with fp 58 and seed 9004115985537715504 with 4 workers on 4 cores with 843MB heap and 64MB offheap memory [pid: 10333] (Linux 7.3.6-artix1-1 amd64, Arch Linux 27.0.1.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Parsing file /home/luna/AEGIS-LATENT-CORE/aegis-core/specs/aegis_invariants.tla
+Parsing file /tmp/tlc-8217484572641760185/Naturals.tla (jar:file:/home/luna/AEGIS-LATENT-CORE/aegis-core/.tools/tla2tools-v1.8.0.jar!/tla2sany/StandardModules/Naturals.tla)
+Parsing file /tmp/tlc-8217484572641760185/Sequences.tla (jar:file:/home/luna/AEGIS-LATENT-CORE/aegis-core/.tools/tla2tools-v1.8.0.jar!/tla2sany/StandardModules/Sequences.tla)
+Parsing file /tmp/tlc-8217484572641760185/FiniteSets.tla (jar:file:/home/luna/AEGIS-LATENT-CORE/aegis-core/.tools/tla2tools-v1.8.0.jar!/tla2sany/StandardModules/FiniteSets.tla)
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module aegis_invariants
+Linting of module aegis_invariants
+Starting... (2026-12-11 16:32:07)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-11 16:32:07.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 9.0E-12
+26041 states generated, 10973 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 27.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 7 and the 95th percentile is 3).
+Finished in 01s at (2026-12-11 16:32:08)
+tlc_model=aegis_invariants config=aegis_invariants_ungated.cfg invariant=CommittedReplayable expect=violated
+tlc_result=violated_as_expected states=197
+tlc_model=aegis_invariants config=aegis_invariants_witness.cfg invariant=WitnessNoEmission expect=violated
+tlc_result=violated_as_expected states=71
+tlc_model=aegis_invariants config=aegis_invariants_witness.cfg invariant=WitnessNoTornTail expect=violated
+tlc_result=violated_as_expected states=32
+tlc_model=aegis_invariants config=aegis_invariants_witness.cfg invariant=WitnessNoRefusal expect=violated
+tlc_result=violated_as_expected states=62
+tlc_model=aegis_invariants config=aegis_invariants_witness.cfg invariant=WitnessNoEmissionAfterRepair expect=violated
+tlc_result=violated_as_expected states=1280
+tlc_model=aegis_ledger_immutability config=aegis_ledger_immutability.cfg expect=no_error
+TLC2 Version 2026.12.11.044615 (rev: 308bdb6)
+Running breadth-first search Model-Checking with fp 63 and seed 7411188428988333584 with 4 workers on 4 cores with 843MB heap and 64MB offheap memory [pid: 10598] (Linux 7.3.6-artix1-1 amd64, Arch Linux 27.0.1.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Parsing file /home/luna/AEGIS-LATENT-CORE/aegis-core/specs/aegis_ledger_immutability.tla
+Parsing file /tmp/tlc-3553620664622692280/Naturals.tla (jar:file:/home/luna/AEGIS-LATENT-CORE/aegis-core/.tools/tla2tools-v1.8.0.jar!/tla2sany/StandardModules/Naturals.tla)
+Parsing file /tmp/tlc-3553620664622692280/Sequences.tla (jar:file:/home/luna/AEGIS-LATENT-CORE/aegis-core/.tools/tla2tools-v1.8.0.jar!/tla2sany/StandardModules/Sequences.tla)
+Parsing file /tmp/tlc-3553620664622692280/FiniteSets.tla (jar:file:/home/luna/AEGIS-LATENT-CORE/aegis-core/.tools/tla2tools-v1.8.0.jar!/tla2sany/StandardModules/FiniteSets.tla)
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module aegis_ledger_immutability
+Linting of module aegis_ledger_immutability
+Starting... (2026-12-11 16:32:14)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-11 16:32:14.
+Progress(9) at 2026-12-11 16:32:17: 253.316 states generated (253.316 s/min), 35.190 distinct states found (35.190 ds/min), 21.113 states left on queue.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 5.6E-8
+  based on the actual fingerprints:  val = 1.0E-9
+4452703 states generated, 247063 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 17.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 14 and the 95th percentile is 4).
+Finished in 13s at (2026-12-11 16:32:27)
+tlc_model=aegis_ledger_immutability config=aegis_ledger_immutability_compromised.cfg invariant=ChainEvidence expect=violated
+tlc_result=violated_as_expected states=34
+tlc_model=aegis_ledger_immutability config=aegis_ledger_immutability_unpinned.cfg invariant=ChainEvidence expect=violated
+tlc_result=violated_as_expected states=28
+tlc_model=aegis_ledger_immutability config=aegis_ledger_immutability_witness.cfg invariant=WitnessNoTampering expect=violated
+tlc_result=violated_as_expected states=18
+tlc_model=aegis_ledger_immutability config=aegis_ledger_immutability_witness.cfg invariant=WitnessTruncationUndetected expect=violated
+tlc_result=violated_as_expected states=35
+tlc_model=aegis_session_manager config=aegis_session_manager.cfg expect=no_error
+TLC2 Version 2026.12.11.044615 (rev: 308bdb6)
+Running breadth-first search Model-Checking with fp 58 and seed 138895552293344818 with 4 workers on 4 cores with 843MB heap and 64MB offheap memory [pid: 10825] (Linux 7.3.6-artix1-1 amd64, Arch Linux 27.0.1.1 64bit, MSBDiskFPSet, DiskStateQueue).
+Parsing file /home/luna/AEGIS-LATENT-CORE/aegis-core/specs/aegis_session_manager.tla
+Parsing file /tmp/tlc-12727664897555119334/Naturals.tla (jar:file:/home/luna/AEGIS-LATENT-CORE/aegis-core/.tools/tla2tools-v1.8.0.jar!/tla2sany/StandardModules/Naturals.tla)
+Parsing file /tmp/tlc-12727664897555119334/Sequences.tla (jar:file:/home/luna/AEGIS-LATENT-CORE/aegis-core/.tools/tla2tools-v1.8.0.jar!/tla2sany/StandardModules/Sequences.tla)
+Parsing file /tmp/tlc-12727664897555119334/FiniteSets.tla (jar:file:/home/luna/AEGIS-LATENT-CORE/aegis-core/.tools/tla2tools-v1.8.0.jar!/tla2sany/StandardModules/FiniteSets.tla)
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module aegis_session_manager
+Linting of module aegis_session_manager
+Starting... (2026-12-11 16:32:32)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-11 16:32:32.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 3.3E-11
+64880 states generated, 11167 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 12.
+The average outdegree of the complete state graph is 1 (minimum is 0, the maximum 7 and the 95th percentile is 5).
+Finished in 02s at (2026-12-11 16:32:34)
+tlc_model=aegis_session_manager config=aegis_session_manager_pooled.cfg invariant=MonitorOwnership expect=violated
+tlc_result=violated_as_expected states=64
+tlc_model=aegis_session_manager config=aegis_session_manager_witness.cfg invariant=WitnessNeverFull expect=violated
+tlc_result=violated_as_expected states=14
+tlc_model=aegis_session_manager config=aegis_session_manager_witness.cfg invariant=WitnessNoEviction expect=violated
+tlc_result=violated_as_expected states=40
+tlc_model=aegis_session_manager config=aegis_session_manager_witness.cfg invariant=WitnessNoReaccess expect=violated
+tlc_result=violated_as_expected states=13
+formal_gate=passed

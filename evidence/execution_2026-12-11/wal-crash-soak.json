@@ -1,0 +1,213 @@
+{
+  "rounds": 20,
+  "elapsed_seconds": 44.7,
+  "acknowledged_total": 8808,
+  "acknowledged_lost": 0,
+  "torn_tails_repaired": 0,
+  "all_rounds_valid": true,
+  "kill": "SIGKILL of the committing process (not a power cut)",
+  "wal": "/home/luna/.hermes/cache/scratch/aegis_soak_iejxt9sl/wal.jsonl",
+  "seed": 20261211,
+  "detail": [
+    {
+      "round": 1,
+      "acknowledged_this_round": 630,
+      "chain_nodes": 631,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 2,
+      "acknowledged_this_round": 333,
+      "chain_nodes": 965,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 3,
+      "acknowledged_this_round": 475,
+      "chain_nodes": 1441,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 4,
+      "acknowledged_this_round": 537,
+      "chain_nodes": 1979,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 5,
+      "acknowledged_this_round": 516,
+      "chain_nodes": 2496,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 6,
+      "acknowledged_this_round": 793,
+      "chain_nodes": 3290,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 7,
+      "acknowledged_this_round": 316,
+      "chain_nodes": 3607,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 8,
+      "acknowledged_this_round": 585,
+      "chain_nodes": 4193,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 9,
+      "acknowledged_this_round": 241,
+      "chain_nodes": 4435,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 10,
+      "acknowledged_this_round": 245,
+      "chain_nodes": 4680,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 11,
+      "acknowledged_this_round": 629,
+      "chain_nodes": 5310,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 12,
+      "acknowledged_this_round": 335,
+      "chain_nodes": 5645,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 13,
+      "acknowledged_this_round": 812,
+      "chain_nodes": 6458,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 14,
+      "acknowledged_this_round": 343,
+      "chain_nodes": 6802,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 15,
+      "acknowledged_this_round": 134,
+      "chain_nodes": 6937,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 16,
+      "acknowledged_this_round": 540,
+      "chain_nodes": 7478,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 17,
+      "acknowledged_this_round": 653,
+      "chain_nodes": 8132,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 18,
+      "acknowledged_this_round": 30,
+      "chain_nodes": 8163,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 19,
+      "acknowledged_this_round": 177,
+      "chain_nodes": 8341,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    },
+    {
+      "round": 20,
+      "acknowledged_this_round": 484,
+      "chain_nodes": 8825,
+      "integrity_valid": true,
+      "first_bad_index": null,
+      "acknowledged_missing": 0,
+      "duplicates": 0,
+      "torn_tail_repaired": false
+    }
+  ]
+}

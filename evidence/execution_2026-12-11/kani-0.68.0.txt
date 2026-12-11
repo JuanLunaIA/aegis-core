@@ -1,0 +1,1360 @@
+Kani Rust Verifier 0.68.0 (cargo plugin)
+CBMC 6.11.0
+   Compiling openssl-sys v0.9.118
+   Compiling pyo3-ffi v0.30.1
+   Compiling pyo3 v0.30.1
+warning: use of an unstable feature
+ --> <crate attribute>:1:12
+  |
+1 | #![feature(register_tool)]
+  |            ^^^^^^^^^^^^^
+  |
+  = note: requested on the command line with `--force-warn unstable-features`
+
+warning: use of an unstable feature
+ --> <crate attribute>:1:12
+  |
+1 | #![feature(register_tool)]
+  |            ^^^^^^^^^^^^^
+  |
+  = note: requested on the command line with `--force-warn unstable-features`
+
+   Compiling openssl v0.10.82
+   Compiling native-tls v0.2.18
+warning: use of an unstable feature
+ --> <crate attribute>:1:12
+  |
+1 | #![feature(register_tool)]
+  |            ^^^^^^^^^^^^^
+  |
+  = note: requested on the command line with `--force-warn unstable-features`
+
+warning: use of an unstable feature
+ --> <crate attribute>:1:12
+  |
+1 | #![feature(register_tool)]
+  |            ^^^^^^^^^^^^^
+  |
+  = note: requested on the command line with `--force-warn unstable-features`
+
+warning: use of an unstable feature
+ --> <crate attribute>:1:12
+  |
+1 | #![feature(register_tool)]
+  |            ^^^^^^^^^^^^^
+  |
+  = note: requested on the command line with `--force-warn unstable-features`
+
+   Compiling tokio-native-tls v0.3.1
+warning: use of an unstable feature
+ --> <crate attribute>:1:12
+  |
+1 | #![feature(register_tool)]
+  |            ^^^^^^^^^^^^^
+  |
+  = note: requested on the command line with `--force-warn unstable-features`
+
+   Compiling hyper-tls v0.6.0
+warning: use of an unstable feature
+ --> <crate attribute>:1:12
+  |
+1 | #![feature(register_tool)]
+  |            ^^^^^^^^^^^^^
+  |
+  = note: requested on the command line with `--force-warn unstable-features`
+
+   Compiling reqwest v0.13.5
+warning: use of an unstable feature
+ --> <crate attribute>:1:12
+  |
+1 | #![feature(register_tool)]
+  |            ^^^^^^^^^^^^^
+  |
+  = note: requested on the command line with `--force-warn unstable-features`
+
+   Compiling aegis_rust v6.0.0 (/home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2)
+warning: trailing semicolon in macro used in expression position
+   --> src/rate_limit.rs:352:21
+    |
+352 |             None => assert!(cur < cost),
+    |                     ^^^^^^^^^^^^^^^^^^^
+    |
+    = warning: this was previously accepted by the compiler but is being phased out; it will become a hard error in a future release!
+    = note: for more information, see issue #79813 <https://github.com/rust-lang/rust/issues/79813>
+    = note: `#[warn(semicolon_in_expressions_from_non_local_macros)]` (part of `#[warn(future_incompatible)]`) on by default
+    = note: this warning originates in the macro `assert` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+warning: use of an unstable feature
+ --> <crate attribute>:1:12
+  |
+1 | #![feature(register_tool)]
+  |            ^^^^^^^^^^^^^
+  |
+  = note: requested on the command line with `--force-warn unstable-features`
+
+warning: linker stdout: -Wl,--version-script=/home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/aegis_rust/5cee7ff69f310eef/out/rustczl3jKC/list -Wl,--no-undefined-version -m64 /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/aegis_rust/5cee7ff69f310eef/out/rustczl3jKC/symbols.o -Wl,--as-needed -Wl,-Bstatic /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libpanic_abort-8fb4789a2abb2d82.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/blake3/f37fa3db1f71c2eb/out/libblake3-f37fa3db1f71c2eb.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/constant_time_eq/96e291279a227013/out/libconstant_time_eq-96e291279a227013.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/arrayvec/fcbcad174b9ee4fa/out/libarrayvec-fcbcad174b9ee4fa.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/hex/85a10aeef959acf1/out/libhex-85a10aeef959acf1.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/memmap2/7e1e7f629894626d/out/libmemmap2-7e1e7f629894626d.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/crc32fast/f7af9f139e0d180a/out/libcrc32fast-f7af9f139e0d180a.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/aho-corasick/0f8633e5d4f91c6e/out/libaho_corasick-0f8633e5d4f91c6e.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/dashmap/f8db3c26071525e9/out/libdashmap-f8db3c26071525e9.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/hashbrown/8f18f00a9182bed6/out/libhashbrown-8f18f00a9182bed6.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/ml-dsa/91fdd50094ea8caa/out/libml_dsa-91fdd50094ea8caa.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/signature/402d85ad0ff6774d/out/libsignature-402d85ad0ff6774d.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/shake/49caeb7ec2b69d4f/out/libshake-49caeb7ec2b69d4f.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/sponge-cursor/86dcfee9c018f1e9/out/libsponge_cursor-86dcfee9c018f1e9.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/keccak/e95ba5017b5c5bc8/out/libkeccak-e95ba5017b5c5bc8.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/module-lattice/d4c2054b9acaae3a/out/libmodule_lattice-d4c2054b9acaae3a.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/pkcs8/a9f7638c769c5c75/out/libpkcs8-a9f7638c769c5c75.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/spki/b8158e8c18fd9103/out/libspki-b8158e8c18fd9103.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/der/eae8e2a00e3eadb5/out/libder-eae8e2a00e3eadb5.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/hmac/7441be4f84291345/out/libhmac-7441be4f84291345.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/reqwest/76e4236a83fe37ce/out/libreqwest-76e4236a83fe37ce.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/rustls-pki-types/d0b93b914fb0ec27/out/librustls_pki_types-d0b93b914fb0ec27.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/zeroize/2b99c9612aee4651/out/libzeroize-2b99c9612aee4651.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/hickory-resolver/0c0594fbdba9986f/out/libhickory_resolver-0c0594fbdba9986f.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/resolv-conf/dc218c5ddefb02ae/out/libresolv_conf-dc218c5ddefb02ae.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/moka/fe3eb02ea99153c2/out/libmoka-fe3eb02ea99153c2.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/tagptr/51d0e5ae6a96dca2/out/libtagptr-51d0e5ae6a96dca2.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/crossbeam-epoch/07d1855e29c2359c/out/libcrossbeam_epoch-07d1855e29c2359c.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/uuid/3eb4196bb098f17c/out/libuuid-3eb4196bb098f17c.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/crossbeam-channel/759ef90caf44558d/out/libcrossbeam_channel-759ef90caf44558d.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/hickory-net/6fba69e483674b08/out/libhickory_net-6fba69e483674b08.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/futures-io/e8942cf2e490822c/out/libfutures_io-e8942cf2e490822c.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/hickory-proto/3d94f4d5aee1a390/out/libhickory_proto-3d94f4d5aee1a390.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/rand/0963f36326977988/out/librand-0963f36326977988.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/chacha20/0d3925c861b57e7c/out/libchacha20-0d3925c861b57e7c.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/data-encoding/0babb3c46277d68e/out/libdata_encoding-0babb3c46277d68e.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/tinyvec/a00a7abe6fd1ddf7/out/libtinyvec-a00a7abe6fd1ddf7.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/thiserror/92c00900b5d3fdd9/out/libthiserror-92c00900b5d3fdd9.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/prefix-trie/f8fd1361345f142a/out/libprefix_trie-f8fd1361345f142a.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/either/5e750add6c145452/out/libeither-5e750add6c145452.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/num-traits/279682a5f1d1df09/out/libnum_traits-279682a5f1d1df09.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/hyper-tls/8417a8974b151e6c/out/libhyper_tls-8417a8974b151e6c.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/tokio-native-tls/bc9b01d63544cf99/out/libtokio_native_tls-bc9b01d63544cf99.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/serde_json/611f621e466b9ca7/out/libserde_json-611f621e466b9ca7.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/memchr/56c5cc2234830a78/out/libmemchr-56c5cc2234830a78.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/zmij/dfed95e1c79bdbe1/out/libzmij-dfed95e1c79bdbe1.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/tower-http/1b099e2e68230481/out/libtower_http-1b099e2e68230481.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/tower/ad95f965a22b378c/out/libtower-ad95f965a22b378c.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/tower-layer/b105f603c7856679/out/libtower_layer-b105f603c7856679.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/native-tls/011f5b3465cd0d7b/out/libnative_tls-011f5b3465cd0d7b.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/openssl-probe/5fa73bbe02465f3e/out/libopenssl_probe-5fa73bbe02465f3e.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/openssl/182d1c87ca7f3df1/out/libopenssl-182d1c87ca7f3df1.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/bitflags/48b8069e10eceec5/out/libbitflags-48b8069e10eceec5.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/foreign-types/14cc99efb10be323/out/libforeign_types-14cc99efb10be323.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/foreign-types-shared/4e2e04c80a04159f/out/libforeign_types_shared-4e2e04c80a04159f.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/openssl-sys/6254dcac0005a242/out/libopenssl_sys-6254dcac0005a242.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/hyper-util/468eb74976db8d69/out/libhyper_util-468eb74976db8d69.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/base64/e80c99ab730efec9/out/libbase64-e80c99ab730efec9.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/ipnet/5e580c1b6699f052/out/libipnet-5e580c1b6699f052.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/serde/aac33671dd77fa2f/out/libserde-aac33671dd77fa2f.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/serde_core/1119632a73998e3c/out/libserde_core-1119632a73998e3c.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/tower-service/e31f223eacdd1ef5/out/libtower_service-e31f223eacdd1ef5.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/hyper/9907eb6d20e84820/out/libhyper-9907eb6d20e84820.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/want/1ecba631c5dcbac5/out/libwant-1ecba631c5dcbac5.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/try-lock/c90a685e8ec5c7fb/out/libtry_lock-c90a685e8ec5c7fb.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/httparse/d60a5aee95869c52/out/libhttparse-d60a5aee95869c52.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/futures-channel/bb52d3a1f68a0bed/out/libfutures_channel-bb52d3a1f68a0bed.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/h2/783af253166ec5d4/out/libh2-783af253166ec5d4.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/tracing/736ac5b4581f20e3/out/libtracing-736ac5b4581f20e3.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/tracing-core/2e501844628ceba8/out/libtracing_core-2e501844628ceba8.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/indexmap/e8c3ccc5d016429c/out/libindexmap-e8c3ccc5d016429c.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/equivalent/c1eca43f45604afa/out/libequivalent-c1eca43f45604afa.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/hashbrown/0cf0bef56327c4df/out/libhashbrown-0cf0bef56327c4df.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/fnv/a73a536e4606112c/out/libfnv-a73a536e4606112c.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/atomic-waker/91003b862db60a1c/out/libatomic_waker-91003b862db60a1c.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/futures-util/b4bb3b488c950b17/out/libfutures_util-b4bb3b488c950b17.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/slab/9424dac199993dfa/out/libslab-9424dac199993dfa.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/futures-task/9d2451190d696765/out/libfutures_task-9d2451190d696765.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/tokio-util/4f20b30952854829/out/libtokio_util-4f20b30952854829.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/futures-sink/3b90ed23c8a7bffa/out/libfutures_sink-3b90ed23c8a7bffa.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/tokio/e1775d580cba1009/out/libtokio-e1775d580cba1009.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/signal-hook-registry/592cc11ef0213752/out/libsignal_hook_registry-592cc11ef0213752.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/errno/ec574ec908e43976/out/liberrno-ec574ec908e43976.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/socket2/dff43d2d13607cb7/out/libsocket2-dff43d2d13607cb7.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/mio/0d49e69b32ba61da/out/libmio-0d49e69b32ba61da.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/parking_lot/340803eacc373367/out/libparking_lot-340803eacc373367.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/parking_lot_core/8a7b04d090f5efc6/out/libparking_lot_core-8a7b04d090f5efc6.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/lock_api/f5cdfef3b55b385c/out/liblock_api-f5cdfef3b55b385c.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/scopeguard/f518cb62942f9f95/out/libscopeguard-f518cb62942f9f95.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/http-body-util/8ffa8f1d45149fbe/out/libhttp_body_util-8ffa8f1d45149fbe.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/pin-project-lite/d0bec5fa43c8cac3/out/libpin_project_lite-d0bec5fa43c8cac3.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/http-body/4839df06409756c2/out/libhttp_body-4839df06409756c2.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/log/6fcba839ae84c019/out/liblog-6fcba839ae84c019.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/url/36ec835a1578ef43/out/liburl-36ec835a1578ef43.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/idna/2191f6fe1522b076/out/libidna-2191f6fe1522b076.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/idna_adapter/d220815932750ac1/out/libidna_adapter-d220815932750ac1.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/icu_properties/337255b94233c171/out/libicu_properties-337255b94233c171.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/icu_properties_data/6ee4eceab6565635/out/libicu_properties_data-6ee4eceab6565635.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/icu_normalizer/4f5e8cd271ae977d/out/libicu_normalizer-4f5e8cd271ae977d.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/smallvec/623cf9526ba1959e/out/libsmallvec-623cf9526ba1959e.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/icu_normalizer_data/6d3100d2c4b7ea8f/out/libicu_normalizer_data-6d3100d2c4b7ea8f.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/icu_collections/e7b4ef43155c9df5/out/libicu_collections-e7b4ef43155c9df5.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/utf8_iter/835d1687124c6115/out/libutf8_iter-835d1687124c6115.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/utf_types/a35331c571085ce4/out/libutf_types-a35331c571085ce4.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/potential_utf/396f83bb6d145714/out/libpotential_utf-396f83bb6d145714.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/icu_provider/274f18b8398dab49/out/libicu_provider-274f18b8398dab49.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/icu_locale_core/5f5d5ef0a36f83d8/out/libicu_locale_core-5f5d5ef0a36f83d8.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/tinystr/0b395f12a98ede70/out/libtinystr-0b395f12a98ede70.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/litemap/92bc3931f7184f46/out/liblitemap-92bc3931f7184f46.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/writeable/f72639b419ae9271/out/libwriteable-f72639b419ae9271.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/zerovec/ba3ca638ae73803b/out/libzerovec-ba3ca638ae73803b.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/zerotrie/ca6e4b54dc904607/out/libzerotrie-ca6e4b54dc904607.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/yoke/9d1c3d05dee6156c/out/libyoke-9d1c3d05dee6156c.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/stable_deref_trait/fef03f4a079e3d0f/out/libstable_deref_trait-fef03f4a079e3d0f.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/zerofrom/82150fc3c369b8d2/out/libzerofrom-82150fc3c369b8d2.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/form_urlencoded/02582e7b4e0fc1a2/out/libform_urlencoded-02582e7b4e0fc1a2.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/percent-encoding/b81b66627b09f584/out/libpercent_encoding-b81b66627b09f584.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/http/959e79d1946b3e15/out/libhttp-959e79d1946b3e15.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/itoa/b4acd669190f8c33/out/libitoa-b4acd669190f8c33.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/bytes/807ee28347e553a6/out/libbytes-807ee28347e553a6.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/sync_wrapper/81d8798346461807/out/libsync_wrapper-81d8798346461807.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/futures-core/1b79ca5cd87a61e6/out/libfutures_core-1b79ca5cd87a61e6.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/sha2/0bb8991c2b8e8b00/out/libsha2-0bb8991c2b8e8b00.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/cpufeatures/c3d0c9608fd758e7/out/libcpufeatures-c3d0c9608fd758e7.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/digest/341dade4cb1fe651/out/libdigest-341dade4cb1fe651.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/const-oid/2db27c07ccfdfcac/out/libconst_oid-2db27c07ccfdfcac.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/crypto-common/49ff35a59c023959/out/libcrypto_common-49ff35a59c023959.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/getrandom/27baff9bfddef2e3/out/libgetrandom-27baff9bfddef2e3.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/cfg-if/5cc70ecf5a4356af/out/libcfg_if-5cc70ecf5a4356af.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/rand_core/0d7f43f26526e899/out/librand_core-0d7f43f26526e899.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/block-buffer/3516f33646b13b9b/out/libblock_buffer-3516f33646b13b9b.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/hybrid-array/32e0c676a35e2493/out/libhybrid_array-32e0c676a35e2493.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/ctutils/a704200741b0470e/out/libctutils-a704200741b0470e.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/cmov/40eea9ad38a77f0d/out/libcmov-40eea9ad38a77f0d.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/typenum/6040fadd6d6e5342/out/libtypenum-6040fadd6d6e5342.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/pyo3/08e7737865c5527c/out/libpyo3-08e7737865c5527c.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/once_cell/3d55a7ab04f4c859/out/libonce_cell-3d55a7ab04f4c859.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/portable-atomic/e5eca0c2104ce638/out/libportable_atomic-e5eca0c2104ce638.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/pyo3-ffi/56bff7a2d611ca66/out/libpyo3_ffi-56bff7a2d611ca66.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/libc/ac0a358f66b3d57f/out/liblibc-ac0a358f66b3d57f.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/crossbeam-queue/cec0863ff4a932a0/out/libcrossbeam_queue-cec0863ff4a932a0.rlib /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/crossbeam-utils/71d0c16efc9bed1f/out/libcrossbeam_utils-71d0c16efc9bed1f.rlib /home/luna/.kani/kani-0.68.0/lib/libstd.rlib /home/luna/.kani/kani-0.68.0/lib/libkani.rlib /home/luna/.kani/kani-0.68.0/lib/libkani_core-47948813a3681a94.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libstd-71372c34d5050188.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libobject-aa7b658e04386409.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libmemchr-3fed2ffc932fa9f7.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libaddr2line-d0fd1f27f215e8f6.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libgimli-d5f7ae8b9dcc46c1.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libcfg_if-78012f0d32b8b438.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc_demangle-274f1282c368e804.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libstd_detect-96dbaaaa423fc346.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libhashbrown-15bfbeb329ac4218.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc_std_workspace_alloc-249d0d9fb763b7e7.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libminiz_oxide-dbbcfcfcdc525eac.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libadler2-52a55e88f3f2da9f.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libunwind-326b2c3b74173ded.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/liblibc-31d96d129380b17b.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/librustc_std_workspace_core-954d47fafe9dbfe7.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/liballoc-4c5e29bee490bff8.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libcore-8e75218055a4771a.rlib /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib/libcompiler_builtins-5182fb36d65c607a.rlib -Wl,-Bdynamic -lpython3.14 -lgcc_s -lutil -lrt -lpthread -lm -ldl -lc -L /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/aegis_rust/5cee7ff69f310eef/out/rustczl3jKC/raw-dylibs -B/home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld -B/home/luna/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/x86_64-unknown-linux-gnu/bin/gcc-ld -fuse-ld=lld -Wl,--eh-frame-hdr -Wl,-z,noexecstack -L /home/luna/.kani/kani-0.68.0/lib -L /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/blake3/1689004a31b2ad96/out -L /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/openssl-sys/64e6f9dda3fbb917/out/openssl-build/install/lib -L /install/lib -L /home/luna/.kani/kani-0.68.0/lib/rustlib/x86_64-unknown-linux-gnu/lib -o /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/aegis_rust/5cee7ff69f310eef/out/libaegis_rust.so -Wl,--gc-sections -shared -Wl,-z,relro,-z,now -nodefaultlibs
+  |
+  = note: `#[warn(linker_messages)]` on by default
+
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 54.59s
+warning: the following packages contain code that will be rejected by a future version of Rust: aegis_rust v6.0.0 (/home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2)
+note: to see what the problems were, use the option `--future-incompat-report`, or run `cargo report future-incompatibilities --id 1`
+Checking harness rate_limit::verification::consume_preserves_the_bounds...
+CBMC 6.11.0 (cbmc-6.11.0)
+CBMC version 6.11.0 (cbmc-6.11.0) 64-bit x86_64 linux
+Reading GOTO program from file /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/aegis_rust/5cee7ff69f310eef/out/aegis_rust__RNvNtNtCs4z2ljZ4bosO_10aegis_rust10rate_limit12verification28consume_preserves_the_bounds.out
+Generating GOTO Program
+Adding CPROVER library (x86_64)
+Removal of function pointers and virtual functions
+Generic Property Instrumentation
+Running with 16 object bits, 48 offset bits (user-specified)
+Starting Bounded Model Checking
+aborting path on assume(false) at file src/rate_limit.rs line 346 column 15 function rate_limit::verification::consume_preserves_the_bounds thread 0
+Runtime Symex: 0.0240436s
+size of program expression: 580 steps
+slicing removed 271 assignments
+Generated 15 VCC(s), 15 remaining after simplification
+Runtime Postprocess Equation: 0.000250171s
+Passing problem to propositional reduction
+converting SSA
+Runtime Convert SSA: 0.00630717s
+Running propositional reduction
+Post-processing
+Runtime Post-process: 0.000281353s
+Solving with CaDiCaL 3.0.0
+2000 variables, 7880 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.00114982s
+Runtime decision procedure: 0.00789843s
+Running propositional reduction
+Solving with CaDiCaL 3.0.0
+2001 variables, 7881 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.000633196s
+Runtime decision procedure: 0.00104799s
+Running propositional reduction
+Solving with CaDiCaL 3.0.0
+2002 variables, 7882 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.0114758s
+Runtime decision procedure: 0.0116347s
+Running propositional reduction
+Solving with CaDiCaL 3.0.0
+2003 variables, 7883 clauses
+SAT checker: instance is UNSATISFIABLE
+Runtime Solver: 0.121517s
+Runtime decision procedure: 0.121603s
+
+RESULTS:
+Check 1: rate_limit::verification::consume_preserves_the_bounds.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: src/rate_limit.rs:346:15 in function rate_limit::verification::consume_preserves_the_bounds
+
+Check 2: rate_limit::verification::consume_preserves_the_bounds.assertion.1
+	 - Status: SUCCESS
+	 - Description: "assertion failed: cur >= cost"
+	 - Location: src/rate_limit.rs:348:17 in function rate_limit::verification::consume_preserves_the_bounds
+
+Check 3: rate_limit::verification::consume_preserves_the_bounds.assertion.2
+	 - Status: SUCCESS
+	 - Description: "attempt to subtract with overflow"
+	 - Location: src/rate_limit.rs:349:33 in function rate_limit::verification::consume_preserves_the_bounds
+
+Check 4: rate_limit::verification::consume_preserves_the_bounds.assertion.3
+	 - Status: SUCCESS
+	 - Description: "assertion failed: next == cur - cost"
+	 - Location: src/rate_limit.rs:349:17 in function rate_limit::verification::consume_preserves_the_bounds
+
+Check 5: rate_limit::verification::consume_preserves_the_bounds.assertion.4
+	 - Status: SUCCESS
+	 - Description: "assertion failed: 0 <= next && next <= cap"
+	 - Location: src/rate_limit.rs:350:17 in function rate_limit::verification::consume_preserves_the_bounds
+
+Check 6: rate_limit::verification::consume_preserves_the_bounds.assertion.5
+	 - Status: SUCCESS
+	 - Description: "assertion failed: cur < cost"
+	 - Location: src/rate_limit.rs:352:21 in function rate_limit::verification::consume_preserves_the_bounds
+
+Check 7: rate_limit::capacity_milli.assertion.1
+	 - Status: SUCCESS
+	 - Description: "attempt to multiply with overflow"
+	 - Location: src/rate_limit.rs:65:5 in function rate_limit::capacity_milli
+
+Check 8: rate_limit::consume_target.assertion.1
+	 - Status: SUCCESS
+	 - Description: "attempt to subtract with overflow"
+	 - Location: src/rate_limit.rs:58:14 in function rate_limit::consume_target
+
+
+SUMMARY:
+ ** 0 of 8 failed
+
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.28066972s
+
+Checking harness rate_limit::verification::refill_gain_is_positive...
+CBMC 6.11.0 (cbmc-6.11.0)
+CBMC version 6.11.0 (cbmc-6.11.0) 64-bit x86_64 linux
+Reading GOTO program from file /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/aegis_rust/5cee7ff69f310eef/out/aegis_rust__RNvNtNtCs4z2ljZ4bosO_10aegis_rust10rate_limit12verification23refill_gain_is_positive.out
+Generating GOTO Program
+Adding CPROVER library (x86_64)
+Removal of function pointers and virtual functions
+Generic Property Instrumentation
+Running with 16 object bits, 48 offset bits (user-specified)
+Starting Bounded Model Checking
+aborting path on assume(false) at file /home/runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/num/int_macros.rs line 2113 column 19 function core::num::<impl i64>::saturating_mul thread 0
+Runtime Symex: 0.0126671s
+size of program expression: 307 steps
+slicing removed 132 assignments
+Generated 3 VCC(s), 3 remaining after simplification
+Runtime Postprocess Equation: 0.000203163s
+Passing problem to propositional reduction
+converting SSA
+Runtime Convert SSA: 0.0337322s
+Running propositional reduction
+Post-processing
+Runtime Post-process: 7.74e-06s
+Solving with CaDiCaL 3.0.0
+12723 variables, 65200 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.00598272s
+Runtime decision procedure: 0.0401377s
+Running propositional reduction
+Solving with CaDiCaL 3.0.0
+12724 variables, 65201 clauses
+SAT checker: instance is UNSATISFIABLE
+Runtime Solver: 0.117149s
+Runtime decision procedure: 0.11732s
+
+RESULTS:
+Check 1: core::num::<impl i64>::saturating_mul.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/num/int_macros.rs:2113:19 in function core::num::<impl i64>::saturating_mul
+
+Check 2: rate_limit::verification::refill_gain_is_positive.assertion.1
+	 - Status: SUCCESS
+	 - Description: "assertion failed: gain >= elapsed"
+	 - Location: src/rate_limit.rs:336:9 in function rate_limit::verification::refill_gain_is_positive
+
+
+SUMMARY:
+ ** 0 of 2 failed
+
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.22429283s
+
+Checking harness rate_limit::verification::refill_equals_the_unbounded_result...
+CBMC 6.11.0 (cbmc-6.11.0)
+CBMC version 6.11.0 (cbmc-6.11.0) 64-bit x86_64 linux
+Reading GOTO program from file /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/aegis_rust/5cee7ff69f310eef/out/aegis_rust__RNvNtNtCs4z2ljZ4bosO_10aegis_rust10rate_limit12verification34refill_equals_the_unbounded_result.out
+Generating GOTO Program
+Adding CPROVER library (x86_64)
+Removal of function pointers and virtual functions
+Generic Property Instrumentation
+Running with 16 object bits, 48 offset bits (user-specified)
+Starting Bounded Model Checking
+Runtime Symex: 0.0108278s
+size of program expression: 363 steps
+slicing removed 146 assignments
+Generated 30 VCC(s), 6 remaining after simplification
+Runtime Postprocess Equation: 0.000182905s
+Passing problem to propositional reduction
+converting SSA
+Runtime Convert SSA: 0.00415727s
+Running propositional reduction
+Post-processing
+Runtime Post-process: 1.1967e-05s
+Solving with CaDiCaL 3.0.0
+3022 variables, 10622 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.00079962s
+Runtime decision procedure: 0.00517977s
+Running propositional reduction
+Solving with CaDiCaL 3.0.0
+3023 variables, 10623 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.000229619s
+Runtime decision procedure: 0.000350226s
+Running propositional reduction
+Solving with CaDiCaL 3.0.0
+3024 variables, 10624 clauses
+SAT checker: instance is UNSATISFIABLE
+Runtime Solver: 0.376475s
+Runtime decision procedure: 0.376574s
+
+RESULTS:
+Check 1: rate_limit::capacity_milli.assertion.1
+	 - Status: SUCCESS
+	 - Description: "attempt to multiply with overflow"
+	 - Location: src/rate_limit.rs:65:5 in function rate_limit::capacity_milli
+
+Check 2: rate_limit::verification::refill_equals_the_unbounded_result.assertion.1
+	 - Status: SUCCESS
+	 - Description: "attempt to add with overflow"
+	 - Location: src/rate_limit.rs:317:21 in function rate_limit::verification::refill_equals_the_unbounded_result
+
+Check 3: rate_limit::verification::refill_equals_the_unbounded_result.assertion.2
+	 - Status: SUCCESS
+	 - Description: "assertion failed: next as i128 == exact"
+	 - Location: src/rate_limit.rs:318:9 in function rate_limit::verification::refill_equals_the_unbounded_result
+
+Check 4: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.1
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 5: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.2
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 6: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.3
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 7: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.4
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 8: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.5
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 9: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.6
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 10: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.7
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 11: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.8
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 12: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.9
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 13: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.10
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 14: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.11
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 15: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.12
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 16: std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt.pointer_dereference.1
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt
+
+Check 17: std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt.pointer_dereference.2
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt
+
+Check 18: std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt.pointer_dereference.3
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt
+
+Check 19: std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt.pointer_dereference.4
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt
+
+Check 20: std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt.pointer_dereference.5
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt
+
+Check 21: std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt.pointer_dereference.6
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt
+
+Check 22: std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt.pointer_dereference.7
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt
+
+Check 23: std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt.pointer_dereference.8
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt
+
+Check 24: std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt.pointer_dereference.9
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt
+
+Check 25: std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt.pointer_dereference.10
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt
+
+Check 26: std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt.pointer_dereference.11
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt
+
+Check 27: std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt.pointer_dereference.12
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i128>::lt
+
+
+SUMMARY:
+ ** 0 of 27 failed
+
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.46434385s
+
+Checking harness rate_limit::verification::refill_preserves_the_bounds...
+CBMC 6.11.0 (cbmc-6.11.0)
+CBMC version 6.11.0 (cbmc-6.11.0) 64-bit x86_64 linux
+Reading GOTO program from file /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/aegis_rust/5cee7ff69f310eef/out/aegis_rust__RNvNtNtCs4z2ljZ4bosO_10aegis_rust10rate_limit12verification27refill_preserves_the_bounds.out
+Generating GOTO Program
+Adding CPROVER library (x86_64)
+Removal of function pointers and virtual functions
+Generic Property Instrumentation
+Running with 16 object bits, 48 offset bits (user-specified)
+Starting Bounded Model Checking
+Runtime Symex: 0.00727707s
+size of program expression: 373 steps
+slicing removed 152 assignments
+Generated 18 VCC(s), 6 remaining after simplification
+Runtime Postprocess Equation: 0.000129495s
+Passing problem to propositional reduction
+converting SSA
+Runtime Convert SSA: 0.00298016s
+Running propositional reduction
+Post-processing
+Runtime Post-process: 7.187e-06s
+Solving with CaDiCaL 3.0.0
+2169 variables, 7452 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.00069823s
+Runtime decision procedure: 0.00382336s
+Running propositional reduction
+Solving with CaDiCaL 3.0.0
+2170 variables, 7453 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.0010765s
+Runtime decision procedure: 0.00116059s
+Running propositional reduction
+Solving with CaDiCaL 3.0.0
+2171 variables, 7454 clauses
+SAT checker: instance is UNSATISFIABLE
+Runtime Solver: 0.0474886s
+Runtime decision procedure: 0.0475504s
+
+RESULTS:
+Check 1: rate_limit::verification::refill_preserves_the_bounds.assertion.1
+	 - Status: SUCCESS
+	 - Description: "assertion failed: 0 <= next && next <= cap"
+	 - Location: src/rate_limit.rs:299:9 in function rate_limit::verification::refill_preserves_the_bounds
+
+Check 2: rate_limit::verification::refill_preserves_the_bounds.assertion.2
+	 - Status: SUCCESS
+	 - Description: "assertion failed: next >= cur"
+	 - Location: src/rate_limit.rs:300:9 in function rate_limit::verification::refill_preserves_the_bounds
+
+Check 3: rate_limit::capacity_milli.assertion.1
+	 - Status: SUCCESS
+	 - Description: "attempt to multiply with overflow"
+	 - Location: src/rate_limit.rs:65:5 in function rate_limit::capacity_milli
+
+Check 4: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.1
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 5: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.2
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 6: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.3
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 7: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.4
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 8: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.5
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 9: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.6
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:50 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 10: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.7
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 11: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.8
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 12: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.9
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 13: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.10
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 14: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.11
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+Check 15: std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt.pointer_dereference.12
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2192:59 in function std::cmp::impls::<impl std::cmp::PartialOrd for i64>::lt
+
+
+SUMMARY:
+ ** 0 of 15 failed
+
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.11438059s
+
+Checking harness rate_limit::verification::capacity_milli_is_exact_and_non_negative...
+CBMC 6.11.0 (cbmc-6.11.0)
+CBMC version 6.11.0 (cbmc-6.11.0) 64-bit x86_64 linux
+Reading GOTO program from file /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/aegis_rust/5cee7ff69f310eef/out/aegis_rust__RNvNtNtCs4z2ljZ4bosO_10aegis_rust10rate_limit12verification40capacity_milli_is_exact_and_non_negative.out
+Generating GOTO Program
+Adding CPROVER library (x86_64)
+Removal of function pointers and virtual functions
+Generic Property Instrumentation
+Running with 16 object bits, 48 offset bits (user-specified)
+Starting Bounded Model Checking
+Runtime Symex: 0.0049051s
+size of program expression: 270 steps
+slicing removed 124 assignments
+Generated 8 VCC(s), 8 remaining after simplification
+Runtime Postprocess Equation: 9.5267e-05s
+Passing problem to propositional reduction
+converting SSA
+Runtime Convert SSA: 0.00237812s
+Running propositional reduction
+Post-processing
+Runtime Post-process: 1.2619e-05s
+Solving with CaDiCaL 3.0.0
+1092 variables, 5719 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.000390022s
+Runtime decision procedure: 0.00294704s
+Running propositional reduction
+Solving with CaDiCaL 3.0.0
+1093 variables, 5720 clauses
+SAT checker: instance is UNSATISFIABLE
+Runtime Solver: 2.04003s
+Runtime decision procedure: 2.04009s
+
+RESULTS:
+Check 1: rate_limit::verification::capacity_milli_is_exact_and_non_negative.assertion.1
+	 - Status: SUCCESS
+	 - Description: "assertion failed: cap >= 0"
+	 - Location: src/rate_limit.rs:286:9 in function rate_limit::verification::capacity_milli_is_exact_and_non_negative
+
+Check 2: rate_limit::verification::capacity_milli_is_exact_and_non_negative.assertion.2
+	 - Status: SUCCESS
+	 - Description: "attempt to multiply with overflow"
+	 - Location: src/rate_limit.rs:287:32 in function rate_limit::verification::capacity_milli_is_exact_and_non_negative
+
+Check 3: rate_limit::verification::capacity_milli_is_exact_and_non_negative.assertion.3
+	 - Status: SUCCESS
+	 - Description: "assertion failed: cap as i128 == capacity as i128 * 1000"
+	 - Location: src/rate_limit.rs:287:9 in function rate_limit::verification::capacity_milli_is_exact_and_non_negative
+
+Check 4: rate_limit::capacity_milli.assertion.1
+	 - Status: SUCCESS
+	 - Description: "attempt to multiply with overflow"
+	 - Location: src/rate_limit.rs:65:5 in function rate_limit::capacity_milli
+
+
+SUMMARY:
+ ** 0 of 4 failed
+
+VERIFICATION:- SUCCESSFUL
+Verification Time: 2.0982578s
+
+Checking harness wal::verification::header_and_payload_do_not_overlap...
+CBMC 6.11.0 (cbmc-6.11.0)
+CBMC version 6.11.0 (cbmc-6.11.0) 64-bit x86_64 linux
+Reading GOTO program from file /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/aegis_rust/5cee7ff69f310eef/out/aegis_rust__RNvNtNtCs4z2ljZ4bosO_10aegis_rust3wal12verification33header_and_payload_do_not_overlap.out
+Generating GOTO Program
+Adding CPROVER library (x86_64)
+Removal of function pointers and virtual functions
+Generic Property Instrumentation
+Running with 16 object bits, 48 offset bits (user-specified)
+Starting Bounded Model Checking
+aborting path on assume(false) at file /home/runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs line 2869 column 15 function <std::option::Option<usize> as std::ops::Try>::branch thread 0
+aborting path on assume(false) at file src/wal.rs line 79 column 15 function wal::header_range thread 0
+aborting path on assume(false) at file /home/runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs line 2869 column 15 function <std::option::Option<usize> as std::ops::Try>::branch thread 0
+aborting path on assume(false) at file /home/runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs line 2869 column 15 function <std::option::Option<usize> as std::ops::Try>::branch thread 0
+aborting path on assume(false) at file src/lib.rs line 0 column 0 function wal::payload_range thread 0
+aborting path on assume(false) at file src/wal.rs line 785 column 5 function wal::verification::header_and_payload_do_not_overlap thread 0
+Runtime Symex: 0.0408582s
+size of program expression: 1324 steps
+slicing removed 865 assignments
+Generated 11 VCC(s), 11 remaining after simplification
+Runtime Postprocess Equation: 0.000567059s
+Passing problem to propositional reduction
+converting SSA
+Runtime Convert SSA: 0.00448693s
+Running propositional reduction
+Post-processing
+Runtime Post-process: 7.763e-06s
+Solving with CaDiCaL 3.0.0
+3820 variables, 8445 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.000494771s
+Runtime decision procedure: 0.00521015s
+Running propositional reduction
+Solving with CaDiCaL 3.0.0
+3821 variables, 8446 clauses
+SAT checker: instance is UNSATISFIABLE
+Runtime Solver: 0.00614742s
+Runtime decision procedure: 0.00623859s
+
+RESULTS:
+Check 1: <std::option::Option<std::ops::Range<usize>> as std::ops::FromResidual<std::option::Option<rand_core::Infallible>>>::from_residual.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2883:15 in function <std::option::Option<std::ops::Range<usize>> as std::ops::FromResidual<std::option::Option<rand_core::Infallible>>>::from_residual
+
+Check 2: core::num::<impl usize>::checked_add.arithmetic_overflow.1
+	 - Status: SUCCESS
+	 - Description: "attempt to compute `unchecked_add` which would overflow"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/num/uint_macros.rs:942:31 in function core::num::<impl usize>::checked_add
+
+Check 3: wal::header_range.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: src/wal.rs:79:15 in function wal::header_range
+
+Check 4: wal::verification::header_and_payload_do_not_overlap.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: src/wal.rs:785:5 in function wal::verification::header_and_payload_do_not_overlap
+
+Check 5: wal::verification::header_and_payload_do_not_overlap.assertion.1
+	 - Status: SUCCESS
+	 - Description: "assertion failed: header.end <= body.start"
+	 - Location: src/wal.rs:794:13 in function wal::verification::header_and_payload_do_not_overlap
+
+Check 6: wal::payload_range.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: src/lib.rs:0:0 in function wal::payload_range
+
+Check 7: <std::option::Option<usize> as std::ops::Try>::branch.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2869:15 in function <std::option::Option<usize> as std::ops::Try>::branch
+
+
+SUMMARY:
+ ** 0 of 7 failed
+
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.110351555s
+
+Checking harness wal::verification::a_frame_walk_strictly_advances...
+CBMC 6.11.0 (cbmc-6.11.0)
+CBMC version 6.11.0 (cbmc-6.11.0) 64-bit x86_64 linux
+Reading GOTO program from file /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/aegis_rust/5cee7ff69f310eef/out/aegis_rust__RNvNtNtCs4z2ljZ4bosO_10aegis_rust3wal12verification30a_frame_walk_strictly_advances.out
+Generating GOTO Program
+Adding CPROVER library (x86_64)
+Removal of function pointers and virtual functions
+Generic Property Instrumentation
+Running with 16 object bits, 48 offset bits (user-specified)
+Starting Bounded Model Checking
+aborting path on assume(false) at file /home/runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs line 2869 column 15 function <std::option::Option<usize> as std::ops::Try>::branch thread 0
+aborting path on assume(false) at file /home/runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs line 2869 column 15 function <std::option::Option<usize> as std::ops::Try>::branch thread 0
+aborting path on assume(false) at file src/lib.rs line 0 column 0 function wal::payload_range thread 0
+aborting path on assume(false) at file src/wal.rs line 771 column 5 function wal::verification::a_frame_walk_strictly_advances thread 0
+Runtime Symex: 0.0289149s
+size of program expression: 1019 steps
+slicing removed 657 assignments
+Generated 10 VCC(s), 10 remaining after simplification
+Runtime Postprocess Equation: 0.000396352s
+Passing problem to propositional reduction
+converting SSA
+Runtime Convert SSA: 0.00439672s
+Running propositional reduction
+Post-processing
+Runtime Post-process: 1.09e-05s
+Solving with CaDiCaL 3.0.0
+2691 variables, 6108 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.000552518s
+Runtime decision procedure: 0.00513891s
+Running propositional reduction
+Solving with CaDiCaL 3.0.0
+2692 variables, 6109 clauses
+SAT checker: instance is UNSATISFIABLE
+Runtime Solver: 0.00929286s
+Runtime decision procedure: 0.00937882s
+
+RESULTS:
+Check 1: core::num::<impl usize>::checked_add.arithmetic_overflow.1
+	 - Status: SUCCESS
+	 - Description: "attempt to compute `unchecked_add` which would overflow"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/num/uint_macros.rs:942:31 in function core::num::<impl usize>::checked_add
+
+Check 2: <std::option::Option<std::ops::Range<usize>> as std::ops::FromResidual<std::option::Option<rand_core::Infallible>>>::from_residual.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2883:15 in function <std::option::Option<std::ops::Range<usize>> as std::ops::FromResidual<std::option::Option<rand_core::Infallible>>>::from_residual
+
+Check 3: <std::option::Option<usize> as std::ops::Try>::branch.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2869:15 in function <std::option::Option<usize> as std::ops::Try>::branch
+
+Check 4: wal::verification::a_frame_walk_strictly_advances.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: src/wal.rs:771:5 in function wal::verification::a_frame_walk_strictly_advances
+
+Check 5: wal::verification::a_frame_walk_strictly_advances.assertion.1
+	 - Status: SUCCESS
+	 - Description: "assertion failed: body.end > pos"
+	 - Location: src/wal.rs:777:13 in function wal::verification::a_frame_walk_strictly_advances
+
+Check 6: wal::verification::a_frame_walk_strictly_advances.assertion.2
+	 - Status: SUCCESS
+	 - Description: "assertion failed: body.end <= limit"
+	 - Location: src/wal.rs:778:13 in function wal::verification::a_frame_walk_strictly_advances
+
+Check 7: wal::payload_range.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: src/lib.rs:0:0 in function wal::payload_range
+
+
+SUMMARY:
+ ** 0 of 7 failed
+
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.105100475s
+
+Checking harness wal::verification::zero_length_payload_is_never_a_frame...
+CBMC 6.11.0 (cbmc-6.11.0)
+CBMC version 6.11.0 (cbmc-6.11.0) 64-bit x86_64 linux
+Reading GOTO program from file /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/aegis_rust/5cee7ff69f310eef/out/aegis_rust__RNvNtNtCs4z2ljZ4bosO_10aegis_rust3wal12verification36zero_length_payload_is_never_a_frame.out
+Generating GOTO Program
+Adding CPROVER library (x86_64)
+Removal of function pointers and virtual functions
+Generic Property Instrumentation
+Running with 16 object bits, 48 offset bits (user-specified)
+Starting Bounded Model Checking
+Runtime Symex: 0.00558871s
+size of program expression: 263 steps
+slicing removed 158 assignments
+Generated 8 VCC(s), 1 remaining after simplification
+Runtime Postprocess Equation: 5.6747e-05s
+Passing problem to propositional reduction
+converting SSA
+Runtime Convert SSA: 0.000297147s
+Running propositional reduction
+Post-processing
+Runtime Post-process: 1.248e-05s
+Solving with CaDiCaL 3.0.0
+259 variables, 132 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.000166819s
+Runtime decision procedure: 0.000537764s
+
+RESULTS:
+Check 1: <std::option::Option<usize> as std::ops::Try>::branch.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2869:15 in function <std::option::Option<usize> as std::ops::Try>::branch
+
+Check 2: core::num::<impl usize>::checked_add.arithmetic_overflow.1
+	 - Status: SUCCESS
+	 - Description: "attempt to compute `unchecked_add` which would overflow"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/num/uint_macros.rs:942:31 in function core::num::<impl usize>::checked_add
+
+Check 3: <std::option::Option<std::ops::Range<usize>> as std::ops::FromResidual<std::option::Option<rand_core::Infallible>>>::from_residual.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2883:15 in function <std::option::Option<std::ops::Range<usize>> as std::ops::FromResidual<std::option::Option<rand_core::Infallible>>>::from_residual
+
+Check 4: wal::verification::zero_length_payload_is_never_a_frame.assertion.1
+	 - Status: SUCCESS
+	 - Description: "assertion failed: payload_range(pos, 0, limit).is_none()"
+	 - Location: src/wal.rs:763:9 in function wal::verification::zero_length_payload_is_never_a_frame
+
+Check 5: wal::payload_range.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: src/lib.rs:0:0 in function wal::payload_range
+
+Check 6: std::option::Option::<std::ops::Range<usize>>::is_some.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:633:5 in function std::option::Option::<std::ops::Range<usize>>::is_some
+
+Check 7: std::option::Option::<std::ops::Range<usize>>::is_some.pointer_dereference.1
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:634:18 in function std::option::Option::<std::ops::Range<usize>>::is_some
+
+Check 8: std::option::Option::<std::ops::Range<usize>>::is_some.pointer_dereference.2
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:634:18 in function std::option::Option::<std::ops::Range<usize>>::is_some
+
+Check 9: std::option::Option::<std::ops::Range<usize>>::is_some.pointer_dereference.3
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:634:18 in function std::option::Option::<std::ops::Range<usize>>::is_some
+
+Check 10: std::option::Option::<std::ops::Range<usize>>::is_some.pointer_dereference.4
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:634:18 in function std::option::Option::<std::ops::Range<usize>>::is_some
+
+Check 11: std::option::Option::<std::ops::Range<usize>>::is_some.pointer_dereference.5
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:634:18 in function std::option::Option::<std::ops::Range<usize>>::is_some
+
+Check 12: std::option::Option::<std::ops::Range<usize>>::is_some.pointer_dereference.6
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:634:18 in function std::option::Option::<std::ops::Range<usize>>::is_some
+
+
+SUMMARY:
+ ** 0 of 12 failed
+
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.053179767s
+
+Checking harness wal::verification::payload_range_is_in_bounds...
+CBMC 6.11.0 (cbmc-6.11.0)
+CBMC version 6.11.0 (cbmc-6.11.0) 64-bit x86_64 linux
+Reading GOTO program from file /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/aegis_rust/5cee7ff69f310eef/out/aegis_rust__RNvNtNtCs4z2ljZ4bosO_10aegis_rust3wal12verification26payload_range_is_in_bounds.out
+Generating GOTO Program
+Adding CPROVER library (x86_64)
+Removal of function pointers and virtual functions
+Generic Property Instrumentation
+Running with 16 object bits, 48 offset bits (user-specified)
+Starting Bounded Model Checking
+aborting path on assume(false) at file /home/runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs line 2869 column 15 function <std::option::Option<usize> as std::ops::Try>::branch thread 0
+aborting path on assume(false) at file /home/runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs line 2869 column 15 function <std::option::Option<usize> as std::ops::Try>::branch thread 0
+aborting path on assume(false) at file src/lib.rs line 0 column 0 function wal::payload_range thread 0
+aborting path on assume(false) at file src/wal.rs line 742 column 5 function wal::verification::payload_range_is_in_bounds thread 0
+Runtime Symex: 0.0335236s
+size of program expression: 1402 steps
+slicing removed 831 assignments
+Generated 20 VCC(s), 20 remaining after simplification
+Runtime Postprocess Equation: 0.000532274s
+Passing problem to propositional reduction
+converting SSA
+Runtime Convert SSA: 0.00602567s
+Running propositional reduction
+Post-processing
+Runtime Post-process: 1.3753e-05s
+Solving with CaDiCaL 3.0.0
+3620 variables, 9536 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.000624558s
+Runtime decision procedure: 0.0069818s
+Running propositional reduction
+Solving with CaDiCaL 3.0.0
+3621 variables, 9537 clauses
+SAT checker: instance is UNSATISFIABLE
+Runtime Solver: 0.196864s
+Runtime decision procedure: 0.196992s
+
+RESULTS:
+Check 1: <std::option::Option<std::ops::Range<usize>> as std::ops::FromResidual<std::option::Option<rand_core::Infallible>>>::from_residual.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2883:15 in function <std::option::Option<std::ops::Range<usize>> as std::ops::FromResidual<std::option::Option<rand_core::Infallible>>>::from_residual
+
+Check 2: wal::payload_range.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: src/lib.rs:0:0 in function wal::payload_range
+
+Check 3: core::num::<impl usize>::checked_add.arithmetic_overflow.1
+	 - Status: SUCCESS
+	 - Description: "attempt to compute `unchecked_add` which would overflow"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/num/uint_macros.rs:942:31 in function core::num::<impl usize>::checked_add
+
+Check 4: wal::verification::payload_range_is_in_bounds.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: src/wal.rs:742:5 in function wal::verification::payload_range_is_in_bounds
+
+Check 5: wal::verification::payload_range_is_in_bounds.assertion.1
+	 - Status: SUCCESS
+	 - Description: "assertion failed: range.end <= limit"
+	 - Location: src/wal.rs:748:13 in function wal::verification::payload_range_is_in_bounds
+
+Check 6: wal::verification::payload_range_is_in_bounds.assertion.2
+	 - Status: SUCCESS
+	 - Description: "assertion failed: range.start >= pos"
+	 - Location: src/wal.rs:749:13 in function wal::verification::payload_range_is_in_bounds
+
+Check 7: wal::verification::payload_range_is_in_bounds.assertion.3
+	 - Status: SUCCESS
+	 - Description: "attempt to subtract with overflow"
+	 - Location: src/wal.rs:750:21 in function wal::verification::payload_range_is_in_bounds
+
+Check 8: wal::verification::payload_range_is_in_bounds.assertion.4
+	 - Status: SUCCESS
+	 - Description: "assertion failed: range.start - pos == FRAME_HEADER"
+	 - Location: src/wal.rs:750:13 in function wal::verification::payload_range_is_in_bounds
+
+Check 9: wal::verification::payload_range_is_in_bounds.assertion.5
+	 - Status: SUCCESS
+	 - Description: "attempt to subtract with overflow"
+	 - Location: src/wal.rs:751:21 in function wal::verification::payload_range_is_in_bounds
+
+Check 10: wal::verification::payload_range_is_in_bounds.assertion.6
+	 - Status: SUCCESS
+	 - Description: "assertion failed: range.end - range.start == payload_len"
+	 - Location: src/wal.rs:751:13 in function wal::verification::payload_range_is_in_bounds
+
+Check 11: wal::verification::payload_range_is_in_bounds.assertion.7
+	 - Status: SUCCESS
+	 - Description: "assertion failed: payload_len > 0"
+	 - Location: src/wal.rs:752:13 in function wal::verification::payload_range_is_in_bounds
+
+Check 12: <std::option::Option<usize> as std::ops::Try>::branch.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2869:15 in function <std::option::Option<usize> as std::ops::Try>::branch
+
+
+SUMMARY:
+ ** 0 of 12 failed
+
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.3368367s
+
+Checking harness wal::verification::header_range_is_in_bounds...
+CBMC 6.11.0 (cbmc-6.11.0)
+CBMC version 6.11.0 (cbmc-6.11.0) 64-bit x86_64 linux
+Reading GOTO program from file /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/aegis_rust/5cee7ff69f310eef/out/aegis_rust__RNvNtNtCs4z2ljZ4bosO_10aegis_rust3wal12verification25header_range_is_in_bounds.out
+Generating GOTO Program
+Adding CPROVER library (x86_64)
+Removal of function pointers and virtual functions
+Generic Property Instrumentation
+Running with 16 object bits, 48 offset bits (user-specified)
+Starting Bounded Model Checking
+aborting path on assume(false) at file /home/runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs line 2869 column 15 function <std::option::Option<usize> as std::ops::Try>::branch thread 0
+aborting path on assume(false) at file src/wal.rs line 79 column 15 function wal::header_range thread 0
+aborting path on assume(false) at file src/wal.rs line 726 column 15 function wal::verification::header_range_is_in_bounds thread 0
+aborting path on assume(false) at file /home/runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs line 709 column 15 function std::option::Option::<usize>::is_none_or::<{closure@src/wal.rs:734:66: 734:71}> thread 0
+Runtime Symex: 0.0235219s
+size of program expression: 931 steps
+slicing removed 511 assignments
+Generated 22 VCC(s), 16 remaining after simplification
+Runtime Postprocess Equation: 0.000351713s
+Passing problem to propositional reduction
+converting SSA
+Runtime Convert SSA: 0.00371395s
+Running propositional reduction
+Post-processing
+Runtime Post-process: 8.527e-06s
+Solving with CaDiCaL 3.0.0
+2741 variables, 6537 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.000537408s
+Runtime decision procedure: 0.00447234s
+Running propositional reduction
+Solving with CaDiCaL 3.0.0
+2742 variables, 6538 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.000457667s
+Runtime decision procedure: 0.000565488s
+Running propositional reduction
+Solving with CaDiCaL 3.0.0
+2743 variables, 6539 clauses
+SAT checker: instance is UNSATISFIABLE
+Runtime Solver: 0.1542s
+Runtime decision procedure: 0.154273s
+
+RESULTS:
+Check 1: <std::option::Option<std::ops::Range<usize>> as std::ops::FromResidual<std::option::Option<rand_core::Infallible>>>::from_residual.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2883:15 in function <std::option::Option<std::ops::Range<usize>> as std::ops::FromResidual<std::option::Option<rand_core::Infallible>>>::from_residual
+
+Check 2: <std::option::Option<usize> as std::ops::Try>::branch.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2869:15 in function <std::option::Option<usize> as std::ops::Try>::branch
+
+Check 3: std::option::Option::<usize>::is_none_or::<{closure@src/wal.rs:734:66: 734:71}>.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:709:15 in function std::option::Option::<usize>::is_none_or::<{closure@src/wal.rs:734:66: 734:71}>
+
+Check 4: wal::header_range.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: src/wal.rs:79:15 in function wal::header_range
+
+Check 5: wal::verification::header_range_is_in_bounds.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: src/wal.rs:726:15 in function wal::verification::header_range_is_in_bounds
+
+Check 6: wal::verification::header_range_is_in_bounds.assertion.1
+	 - Status: SUCCESS
+	 - Description: "assertion failed: range.start == pos"
+	 - Location: src/wal.rs:728:17 in function wal::verification::header_range_is_in_bounds
+
+Check 7: wal::verification::header_range_is_in_bounds.assertion.2
+	 - Status: SUCCESS
+	 - Description: "assertion failed: range.end <= limit"
+	 - Location: src/wal.rs:729:17 in function wal::verification::header_range_is_in_bounds
+
+Check 8: wal::verification::header_range_is_in_bounds.assertion.3
+	 - Status: SUCCESS
+	 - Description: "attempt to subtract with overflow"
+	 - Location: src/wal.rs:730:25 in function wal::verification::header_range_is_in_bounds
+
+Check 9: wal::verification::header_range_is_in_bounds.assertion.4
+	 - Status: SUCCESS
+	 - Description: "assertion failed: range.end - range.start == FRAME_HEADER"
+	 - Location: src/wal.rs:730:17 in function wal::verification::header_range_is_in_bounds
+
+Check 10: wal::verification::header_range_is_in_bounds.assertion.5
+	 - Status: SUCCESS
+	 - Description: "assertion failed: pos.checked_add(FRAME_HEADER).is_none_or(|end| end > limit)"
+	 - Location: src/wal.rs:734:17 in function wal::verification::header_range_is_in_bounds
+
+Check 11: core::num::<impl usize>::checked_add.arithmetic_overflow.1
+	 - Status: SUCCESS
+	 - Description: "attempt to compute `unchecked_add` which would overflow"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/num/uint_macros.rs:942:31 in function core::num::<impl usize>::checked_add
+
+Check 12: wal::verification::header_range_is_in_bounds::{closure#0}.pointer_dereference.1
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: src/wal.rs:734:78 in function wal::verification::header_range_is_in_bounds::{closure#0}
+
+Check 13: wal::verification::header_range_is_in_bounds::{closure#0}.pointer_dereference.2
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: src/wal.rs:734:78 in function wal::verification::header_range_is_in_bounds::{closure#0}
+
+Check 14: wal::verification::header_range_is_in_bounds::{closure#0}.pointer_dereference.3
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: src/wal.rs:734:78 in function wal::verification::header_range_is_in_bounds::{closure#0}
+
+Check 15: wal::verification::header_range_is_in_bounds::{closure#0}.pointer_dereference.4
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: src/wal.rs:734:78 in function wal::verification::header_range_is_in_bounds::{closure#0}
+
+Check 16: wal::verification::header_range_is_in_bounds::{closure#0}.pointer_dereference.5
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: src/wal.rs:734:78 in function wal::verification::header_range_is_in_bounds::{closure#0}
+
+Check 17: wal::verification::header_range_is_in_bounds::{closure#0}.pointer_dereference.6
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: src/wal.rs:734:78 in function wal::verification::header_range_is_in_bounds::{closure#0}
+
+
+SUMMARY:
+ ** 0 of 17 failed
+
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.26686314s
+
+Checking harness wal::verification::header_end_is_the_same_bound...
+CBMC 6.11.0 (cbmc-6.11.0)
+CBMC version 6.11.0 (cbmc-6.11.0) 64-bit x86_64 linux
+Reading GOTO program from file /home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2/target/kani/x86_64-unknown-linux-gnu/debug/build/aegis_rust/5cee7ff69f310eef/out/aegis_rust__RNvNtNtCs4z2ljZ4bosO_10aegis_rust3wal12verification28header_end_is_the_same_bound.out
+Generating GOTO Program
+Adding CPROVER library (x86_64)
+Removal of function pointers and virtual functions
+Generic Property Instrumentation
+Running with 16 object bits, 48 offset bits (user-specified)
+Starting Bounded Model Checking
+aborting path on assume(false) at file /home/runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs line 2869 column 15 function <std::option::Option<usize> as std::ops::Try>::branch thread 0
+aborting path on assume(false) at file src/wal.rs line 79 column 15 function wal::header_range thread 0
+aborting path on assume(false) at file /home/runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs line 1162 column 15 function std::option::Option::<std::ops::Range<usize>>::map::<usize, {closure@src/wal.rs:92:34: 92:41}> thread 0
+aborting path on assume(false) at file src/wal.rs line 709 column 5 function wal::verification::header_end_is_the_same_bound thread 0
+aborting path on assume(false) at file /home/runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs line 2439 column 15 function <std::option::Option<usize> as std::cmp::PartialEq>::eq thread 0
+Runtime Symex: 0.0258354s
+size of program expression: 920 steps
+slicing removed 527 assignments
+Generated 41 VCC(s), 11 remaining after simplification
+Runtime Postprocess Equation: 0.000351231s
+Passing problem to propositional reduction
+converting SSA
+Runtime Convert SSA: 0.00388763s
+Running propositional reduction
+Post-processing
+Runtime Post-process: 1.4108e-05s
+Solving with CaDiCaL 3.0.0
+3183 variables, 6851 clauses
+SAT checker: instance is SATISFIABLE
+Runtime Solver: 0.000525163s
+Runtime decision procedure: 0.00464503s
+Running propositional reduction
+Solving with CaDiCaL 3.0.0
+3184 variables, 6852 clauses
+SAT checker: instance is UNSATISFIABLE
+Runtime Solver: 0.0166487s
+Runtime decision procedure: 0.0167565s
+
+RESULTS:
+Check 1: std::option::Option::<std::ops::Range<usize>>::map::<usize, {closure@src/wal.rs:92:34: 92:41}>.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:1162:15 in function std::option::Option::<std::ops::Range<usize>>::map::<usize, {closure@src/wal.rs:92:34: 92:41}>
+
+Check 2: wal::verification::header_end_is_the_same_bound.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: src/wal.rs:709:5 in function wal::verification::header_end_is_the_same_bound
+
+Check 3: wal::verification::header_end_is_the_same_bound.assertion.1
+	 - Status: SUCCESS
+	 - Description: "assertion failed: end <= limit"
+	 - Location: src/wal.rs:714:13 in function wal::verification::header_end_is_the_same_bound
+
+Check 4: wal::verification::header_end_is_the_same_bound.assertion.2
+	 - Status: SUCCESS
+	 - Description: "assertion failed: end.checked_sub(pos) == Some(FRAME_HEADER)"
+	 - Location: src/wal.rs:715:13 in function wal::verification::header_end_is_the_same_bound
+
+Check 5: <std::option::Option<std::ops::Range<usize>> as std::ops::FromResidual<std::option::Option<rand_core::Infallible>>>::from_residual.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2883:15 in function <std::option::Option<std::ops::Range<usize>> as std::ops::FromResidual<std::option::Option<rand_core::Infallible>>>::from_residual
+
+Check 6: core::num::<impl usize>::checked_sub.arithmetic_overflow.1
+	 - Status: SUCCESS
+	 - Description: "attempt to compute `unchecked_sub` which would overflow"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/num/uint_macros.rs:1096:31 in function core::num::<impl usize>::checked_sub
+
+Check 7: core::num::<impl usize>::checked_add.arithmetic_overflow.1
+	 - Status: SUCCESS
+	 - Description: "attempt to compute `unchecked_add` which would overflow"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/num/uint_macros.rs:942:31 in function core::num::<impl usize>::checked_add
+
+Check 8: <std::option::Option<usize> as std::ops::Try>::branch.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2869:15 in function <std::option::Option<usize> as std::ops::Try>::branch
+
+Check 9: <std::option::Option<usize> as std::cmp::PartialEq>::eq.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 10: wal::header_range.unreachable.1
+	 - Status: SUCCESS
+	 - Description: "unreachable code"
+	 - Location: src/wal.rs:79:15 in function wal::header_range
+
+Check 11: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.1
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 12: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.2
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 13: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.3
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 14: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.4
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 15: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.5
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 16: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.6
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 17: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.7
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 18: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.8
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 19: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.9
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 20: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.10
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 21: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.11
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 22: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.12
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 23: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.13
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 24: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.14
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 25: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.15
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 26: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.16
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 27: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.17
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 28: <std::option::Option<usize> as std::cmp::PartialEq>::eq.pointer_dereference.18
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/option.rs:2439:15 in function <std::option::Option<usize> as std::cmp::PartialEq>::eq
+
+Check 29: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.1
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2153:54 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 30: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.2
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2153:54 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 31: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.3
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2153:54 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 32: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.4
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2153:54 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 33: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.5
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2153:54 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 34: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.6
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2153:54 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 35: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.7
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer NULL"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2153:63 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 36: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.8
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer invalid"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2153:63 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 37: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.9
+	 - Status: SUCCESS
+	 - Description: "dereference failure: deallocated dynamic object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2153:63 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 38: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.10
+	 - Status: SUCCESS
+	 - Description: "dereference failure: dead object"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2153:63 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 39: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.11
+	 - Status: SUCCESS
+	 - Description: "dereference failure: pointer outside object bounds"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2153:63 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+Check 40: std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq.pointer_dereference.12
+	 - Status: SUCCESS
+	 - Description: "dereference failure: invalid integer address"
+	 - Location: ../../../../runner/.rustup/toolchains/nightly-2026-08-21-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/cmp.rs:2153:63 in function std::cmp::impls::<impl std::cmp::PartialEq for usize>::eq
+
+
+SUMMARY:
+ ** 0 of 40 failed
+
+VERIFICATION:- SUCCESSFUL
+Verification Time: 0.108122446s
+
+Manual Harness Summary:
+Complete - 11 successfully verified harnesses, 0 failures, 11 total.
+
+__HERMES_CWD_4f00e855b733__/home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2__HERMES_CWD_4f00e855b733__

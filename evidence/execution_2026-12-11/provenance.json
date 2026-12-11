@@ -1,0 +1,130 @@
+{
+  "artifact_sha256": {
+    "README.md": "dd3e022a31eaaeb2344fda56a7bc9d9b4e561261e3d8c83e6621da3bc3603dfc",
+    "aegis-latent-core.cdx.json": "84c04cd57edf441cbbd671a59886903466bacad5e25ddd0fe529de92d79eca46",
+    "aegis-latent-core.cdx.json.minisig": "ae2fd7f3a27ac50fdada342697be3fb454e9a39a907b91d9e7763e4ed99c6700",
+    "evidence-benchmark.json": "0870723dfaa02c564bfbe1851d3761d85ff60776498bad4eac3435f615f0ba67",
+    "formal-gate.txt": "a80e3b11f7637428de2e0173844805e28f9d577bb061aef623069824d1ae5035",
+    "kani-0.68.0.txt": "e4930fd3976ac7dc39bf95bca77d35229301269a8758cbe1b8e4d3d4fbe47280",
+    "local-minisign.pub": "eeab1d8d0e545a135bbd9b27eaf2e2ef2932ec7024a8d4c09763fbbb3e6c6736",
+    "miri-36-pure-tests.txt": "0ff182dd7e5231417a49540edaac2640fe52ac80b4c93aa247a40e62eb81d859",
+    "wal-crash-soak.json": "4f077efad87a22711311fb0372b6091caaf6d82f27bcf7cd9f8bf3c6ec1c8f8c"
+  },
+  "benchmark": {
+    "commit": "cc3ad7779eb6183418447d0b7876fed6723f8806",
+    "count": 2000,
+    "cpu_count": 4,
+    "duplicates": 0,
+    "elapsed_seconds": 1.474899741995614,
+    "first_bad_index": null,
+    "injected_delay_seconds": 0,
+    "integrity_valid": true,
+    "machine": "x86_64",
+    "max_ms": 63.04996402468532,
+    "max_rss_kib": 49828,
+    "p50_ms": 21.954173978883773,
+    "p95_ms": 31.110556999919936,
+    "p99_ms": 55.2530929853674,
+    "path": "evidence/execution_2026-12-11/evidence-benchmark.json",
+    "platform": "Linux-7.3.6-artix1-1-x86_64-with-glibc2.44",
+    "processor": "Intel(R) Core(TM) i5-4300U CPU @ 1.90GHz",
+    "python": "3.13.15",
+    "scope": "Real synchronous WAL+fsync commits on one shared 4-vCPU Haswell host; latency includes thread scheduling and storage. Not an SLO or production-capacity claim.",
+    "seed": 20261211,
+    "sha256": "0870723dfaa02c564bfbe1851d3761d85ff60776498bad4eac3435f615f0ba67",
+    "throughput_commits_per_second": 1356.024374439105,
+    "workers": 32
+  },
+  "crash_recovery": {
+    "acknowledged_lost": 0,
+    "acknowledged_total": 8808,
+    "all_rounds_valid": true,
+    "elapsed_seconds": 44.7,
+    "kill": "SIGKILL of the committing process (not a power cut)",
+    "path": "evidence/execution_2026-12-11/wal-crash-soak.json",
+    "rounds": 20,
+    "scope": "SIGKILL leaves the OS page cache intact; this measures replay/torn-tail handling, not power loss.",
+    "seed": 20261211,
+    "sha256": "4f077efad87a22711311fb0372b6091caaf6d82f27bcf7cd9f8bf3c6ec1c8f8c",
+    "torn_tails_repaired": 0
+  },
+  "created_at": "2026-12-11T19:33:39.837536+00:00",
+  "formal": {
+    "lean": "4.33.0",
+    "lean_commit": "d8b18978322de05a8f3dba51ef03cf5461676c17",
+    "result": "passed",
+    "scope": "Both SMT files matched every expected sat/unsat result; nine Lean theorems type-checked without sorry or extra axioms; TLC checked three models and every witness invariant was violated as expected.",
+    "sha256": "a80e3b11f7637428de2e0173844805e28f9d577bb061aef623069824d1ae5035",
+    "tla_jar_sha256": "f2f243b0a8207e164e7291ef14d0c1fae7be9c7ff00f3b613a72fc407ac4e22a",
+    "tla_revision": "308bdb6df1b3f4e3cea97d274c9624d41c70d884",
+    "transcript": "evidence/execution_2026-12-11/formal-gate.txt",
+    "z3": "4.16.0"
+  },
+  "format": "aegis-local-provenance/v1",
+  "identity_boundary": "Local ephemeral minisign key binds artifact bytes; it does not establish publisher identity, transparency-log inclusion, or external release provenance.",
+  "kani": {
+    "cbmc": "6.11.0",
+    "path": "evidence/execution_2026-12-11/kani-0.68.0.txt",
+    "result": "11 successfully verified harnesses, 0 failures",
+    "sha256": "e4930fd3976ac7dc39bf95bca77d35229301269a8758cbe1b8e4d3d4fbe47280",
+    "version": "0.68.0"
+  },
+  "limitations": [
+    "No registry, OCI, cloud, DNS or production deployment was mutated or read back.",
+    "The local signing key was ephemeral and is not committed.",
+    "Performance and crash numbers are one-host measurements, not guarantees."
+  ],
+  "miri": {
+    "command": "cargo +nightly-2026-09-09 miri test mmr::tests",
+    "limitation": "The unfiltered workspace run aborts on PyO3 Py_IsInitialized, unsupported by Miri; no claim is made for PyO3-linked tests.",
+    "path": "evidence/execution_2026-12-11/miri-36-pure-tests.txt",
+    "result": "36 passed, 61 filtered out; 12,240.00s",
+    "sha256": "0ff182dd7e5231417a49540edaac2640fe52ac80b4c93aa247a40e62eb81d859",
+    "toolchain": "nightly-2026-09-09 / rustc 1.100.0-nightly (4aa1fbcf4)"
+  },
+  "sbom": {
+    "components": 332,
+    "exclusions": [
+      ".git",
+      ".tools",
+      ".venv",
+      "node_modules",
+      "target",
+      "__pycache__",
+      "evidence"
+    ],
+    "format": "CycloneDX 1.7",
+    "generator": "syft 1.52.0",
+    "path": "evidence/execution_2026-12-11/aegis-latent-core.cdx.json",
+    "sha256": "84c04cd57edf441cbbd671a59886903466bacad5e25ddd0fe529de92d79eca46"
+  },
+  "source": {
+    "base_commit": "cc3ad7779eb6183418447d0b7876fed6723f8806",
+    "tracked_diff_clean": false,
+    "working_tree_status": [
+      " M aegis/core/authority.py",
+      "?? .hermes/attachments.spool",
+      "?? .hermes/verify-wal.jsonl",
+      "?? evidence/execution_2026-12-11/README.md",
+      "?? evidence/execution_2026-12-11/README.md.minisig",
+      "?? evidence/execution_2026-12-11/SHA256SUMS",
+      "?? evidence/execution_2026-12-11/SHA256SUMS.minisig",
+      "?? evidence/execution_2026-12-11/aegis-latent-core.cdx.json",
+      "?? evidence/execution_2026-12-11/aegis-latent-core.cdx.json.minisig",
+      "?? evidence/execution_2026-12-11/evidence-benchmark.json",
+      "?? evidence/execution_2026-12-11/formal-gate.txt",
+      "?? evidence/execution_2026-12-11/kani-0.68.0.txt",
+      "?? evidence/execution_2026-12-11/local-minisign.pub",
+      "?? evidence/execution_2026-12-11/miri-36-pure-tests.txt",
+      "?? evidence/execution_2026-12-11/provenance.json",
+      "?? evidence/execution_2026-12-11/provenance.json.minisig",
+      "?? evidence/execution_2026-12-11/wal-crash-soak.json",
+      "?? tests/test_evidence_benchmark.py",
+      "?? tools/qualification/evidence_benchmark.py"
+    ]
+  },
+  "spartan2": {
+    "reason": "This host CPU is Intel i5-4300U Haswell without ADX/ADOX; zk-spartan requires halo2curves asm support and the installed extension reports has_zk_native=False. No native proof was generated or verified here.",
+    "status": "UNVERIFIED"
+  }
+}

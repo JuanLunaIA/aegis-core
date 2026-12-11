@@ -1,0 +1,2 @@
+# Raw command transcripts preserve their terminal newlines byte-for-byte.
+evidence/execution_2026-12-11/*.txt whitespace=-blank-at-eof

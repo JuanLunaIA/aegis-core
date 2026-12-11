@@ -1,0 +1,64 @@
+   Compiling pyo3-ffi v0.30.1
+   Compiling pyo3 v0.30.1
+   Compiling aegis_rust v6.0.0 (/home/luna/AEGIS-LATENT-CORE/aegis-core/aegis_rust_v2)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.24s
+     Running unittests src/lib.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/aegis_rust/73a5f9605b0e36af/out/aegis_rust-73a5f9605b0e36af)
+
+running 36 tests
+test crdt_mmr::tests::a_causally_earlier_clock_has_a_smaller_scalar ... ok
+test crdt_mmr::tests::a_clock_above_the_wire_ceiling_is_refused_by_our_own_encoder ... ok
+test crdt_mmr::tests::a_declared_leaf_count_larger_than_the_bytes_is_refused_before_allocating ... ok
+test crdt_mmr::tests::a_decoded_replica_is_indistinguishable_from_an_appended_one ... ok
+test crdt_mmr::tests::a_foreign_or_newer_format_is_refused_rather_than_misread ... ok
+test crdt_mmr::tests::a_peer_cannot_assert_a_clock_its_leaves_do_not_support ... ok
+test crdt_mmr::tests::a_repeated_clock_replica_is_refused ... ok
+test crdt_mmr::tests::all_replicas_converge_regardless_of_merge_order ... ok
+test crdt_mmr::tests::an_empty_accumulator_has_a_defined_root ... ok
+test crdt_mmr::tests::causal_order_is_never_inverted_by_the_sort_key ... ok
+test crdt_mmr::tests::concurrent_clocks_are_detected_not_ordered ... ok
+test crdt_mmr::tests::distinct_clocks_give_distinct_digests ... ok
+test crdt_mmr::tests::every_truncation_is_refused_and_none_panics ... ok
+test crdt_mmr::tests::join_is_associative ... ok
+test crdt_mmr::tests::join_is_commutative ... ok
+test crdt_mmr::tests::join_is_idempotent ... ok
+test crdt_mmr::tests::joining_disjoint_replicas_keeps_every_leaf ... ok
+test crdt_mmr::tests::leaf_and_node_digests_are_domain_separated ... ok
+test crdt_mmr::tests::merge_is_the_pointwise_maximum ... ok
+test crdt_mmr::tests::merge_order_does_not_change_the_root ... ok
+test crdt_mmr::tests::merging_over_the_wire_agrees_with_merging_in_process ... ok
+test crdt_mmr::tests::out_of_order_clock_entries_are_refused ... ok
+test crdt_mmr::tests::peak_count_is_the_population_count_of_the_leaf_count ... ok
+test crdt_mmr::tests::rejoining_an_already_merged_peer_adds_nothing ... ok
+test crdt_mmr::tests::scalar_saturates_rather_than_wrapping ... ok
+test crdt_mmr::tests::the_encoding_is_canonical ... ok
+test crdt_mmr::tests::tick_saturates_rather_than_wrapping ... ok
+test crdt_mmr::tests::trailing_bytes_are_refused ... ok
+test mmr::tests::an_empty_accumulator_has_the_zero_root_under_both_schemes ... ok
+test mmr::tests::append_changes_root ... ok
+test mmr::tests::digest_bytes_refuses_a_non_hex_digest - should panic ... ok
+test mmr::tests::digest_bytes_refuses_a_wrong_length_digest - should panic ... ok
+test mmr::tests::scheme_names_round_trip_and_reject_unknown ... ok
+test mmr::tests::the_two_schemes_produce_different_roots ... ok
+test mmr::tests::v1_confuses_a_leaf_with_an_interior_node_and_v2_does_not ... ok
+test mmr::tests::v2_append_changes_root ... ok
+
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 61 filtered out; finished in 12240.00s
+
+     Running tests/block_buffer_panic_safety.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/aegis_rust/ea0334908a248822/out/block_buffer_panic_safety-ea0334908a248822)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.04s
+
+     Running tests/zk_mmr_cost.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/aegis_rust/c6cfb3660dd70b6f/out/zk_mmr_cost-c6cfb3660dd70b6f)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/zk_mmr_end_to_end.rs (target/miri/x86_64-unknown-linux-gnu/debug/build/aegis_rust/565f95a910341d22/out/zk_mmr_end_to_end-565f95a910341d22)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+

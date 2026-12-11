@@ -231,8 +231,11 @@ class SQLiteAuthorityNonceStore:
         self._connection = sqlite3.connect(path, timeout=5.0, check_same_thread=False)
         self._lock = threading.Lock()
         with self._connection:
-            self._connection.execute("PRAGMA journal_mode=WAL")
-            self._connection.execute("PRAGMA synchronous=NORMAL")
+            # WAL setup takes an exclusive lock and races when several verifier
+            # processes start together. The default rollback journal plus FULL
+            # sync preserves the one-insert atomicity this store actually needs.
+            self._connection.execute("PRAGMA busy_timeout=5000")
+            self._connection.execute("PRAGMA synchronous=FULL")
             self._connection.execute(
                 "CREATE TABLE IF NOT EXISTS authority_nonces ("
                 "nonce TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)"
