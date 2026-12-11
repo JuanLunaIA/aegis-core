@@ -40,6 +40,16 @@ def test_every_prefix_has_a_real_portable_consistency_proof(scheme: str) -> None
 
 
 @pytest.mark.parametrize("scheme", [HASH_SCHEME_V1, HASH_SCHEME_V2])
+def test_power_of_two_boundaries_and_large_prefixes(scheme: str) -> None:
+    tree, roots = _tree(scheme, 512)
+    for old_count in (0, 1, 2, 3, 4, 7, 8, 15, 16, 31, 32, 63, 64, 127, 128, 255, 256, 511, 512):
+        proof = tree.get_portable_consistency_proof(roots[old_count], old_count)
+        assert MerkleMountainRange.verify_portable_consistency(
+            proof, roots[old_count], roots[-1]
+        ), (scheme, old_count)
+
+
+@pytest.mark.parametrize("scheme", [HASH_SCHEME_V1, HASH_SCHEME_V2])
 def test_consistency_rejects_wrong_roots_and_tampered_paths(scheme: str) -> None:
     tree, roots = _tree(scheme, 19)
     proof = tree.get_portable_consistency_proof(roots[7], 7)
