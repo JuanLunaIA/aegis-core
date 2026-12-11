@@ -4,9 +4,17 @@
 .git
 .github
 .claude
+.venv
+.tools
+.hermes
 .pytest_cache
 .mypy_cache
 .ruff_cache
+.kani
+target
+node_modules
+dashboard
+evidence
 __pycache__
 *.pyc
 *.pyo
