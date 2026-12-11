@@ -40,6 +40,12 @@ from aegis.auth.oidc import HTTPXJWKSTransport, OIDCConfig, OIDCManager
 from aegis.auth.principal import Principal
 from aegis.config import AegisSettings, get_settings
 from aegis.core import observability
+from aegis.core.authority import (
+    AuthorityError,
+    AuthorityGuard,
+    AuthorityReceipt,
+    authority_policy,
+)
 from aegis.core.capture import CaptureSpool, extract_capture_manifest
 from aegis.core.circuit_breaker import CircuitOpenError
 from aegis.core.crypto_audit import AuditNode, CryptographicAuditLedger
@@ -398,6 +404,7 @@ class _AppState:
     # already bounded; this bounds how many of those bounds are live at once.
     stream_gate: StreamAdmissionGate
     oidc_manager: OIDCManager | None
+    authority_guard: AuthorityGuard | None
     enterprise_mtls_verifier: MTLSVerifier | None
     siem_exporter: SIEMExporter | None
     s3_archiver: S3WormArchiver | None
@@ -1086,6 +1093,49 @@ def _request_tenant(request: Request, principal: Principal) -> str:
     return principal.tenant_id if endpoint else tenant
 
 
+def _capture_headers(request: Request) -> dict[str, str]:
+    """Request headers safe for evidence; authority tokens stay out of the WAL."""
+    return {
+        key: value for key, value in request.headers.items() if key.lower() != "x-aegis-authority"
+    }
+
+
+def _require_authority(
+    request: Request,
+    state: _AppState,
+    raw_body: bytes,
+    body: dict[str, Any],
+    tenant_id: str,
+) -> AuthorityReceipt | None:
+    """Consume the optional one-shot token before WAF or provider execution."""
+    guard = state.authority_guard
+    if guard is None:
+        return None
+    token = request.headers.get("x-aegis-authority", "")
+    if not token or len(token) > 65_536:
+        raise HTTPException(status_code=403, detail="A valid authority token is required")
+    policy = authority_policy(
+        request.url.path,
+        tenant_id,
+        str(body.get("model", "unknown")),
+        state.settings.waf_strict_mode,
+    )
+    try:
+        receipt = guard.authorize(
+            token=token,
+            request_bytes=raw_body,
+            policy=policy,
+            scope=request.url.path,
+            now=time.time(),
+        )
+    except AuthorityError as exc:
+        raise HTTPException(
+            status_code=403, detail="Authority token rejected or already consumed"
+        ) from exc
+    request.state.authority_receipt = receipt
+    return receipt
+
+
 def _apply_pii_vault_request(
     body: dict[str, Any], state: _AppState, tenant_id: str
 ) -> tuple[dict[str, Any], PIIMap | None]:
@@ -1331,6 +1381,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
         max_buckets=cfg.rate_limit_max_buckets,
     )
     state.oidc_manager = None
+    state.authority_guard = None
     if cfg.auth_mode in {"oidc", "oidc_mtls"}:
         state.oidc_manager = OIDCManager(
             OIDCConfig(
@@ -1686,6 +1737,21 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
 
             warmup_rust_runtime()
 
+            if cfg.authority_public_key:
+                try:
+                    authority_public = bytes.fromhex(cfg.authority_public_key)
+                    state.authority_guard = AuthorityGuard(
+                        public_key=authority_public,
+                        nonce_path=cfg.authority_nonce_db,
+                        max_ttl_seconds=cfg.authority_max_ttl_seconds,
+                    )
+                except ValueError as exc:
+                    raise RuntimeError(
+                        "AEGIS_AUTHORITY_PUBLIC_KEY must be a 32-byte Ed25519 hex key "
+                        "and the nonce database must be writable"
+                    ) from exc
+                startup_cleanup.callback(state.authority_guard.close)
+
             # Attachments must survive the seccomp lockdown, which forbids new
             # file opens in the request path. Open one append-only spool here,
             # before the filter, and write frames through this fd afterwards.
@@ -1708,6 +1774,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                     cfg.ha_sequencer_url.startswith("sqlite")
                     or cfg.s3_archive_enabled
                     or cfg.enable_cryptographic_shredding
+                    or bool(cfg.authority_public_key)
                 )
                 extra_syscalls = SQLITE_SYSCALLS if sqlite_after_lockdown else frozenset()
                 if cfg.terminal_outbox_enabled:
@@ -1798,6 +1865,8 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             await state.s3_archiver.close(drain=True)
         await state.ratelimiter.close()
         state.sessions.close()
+        if state.authority_guard is not None:
+            state.authority_guard.close()
         if state.ha is not None and state.ha.sequencer is not None:
             await state.ha.sequencer.stop()
         state.ledger.close()
@@ -1954,6 +2023,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
         *,
         signer_name: str,
         capture_context: dict[str, str] | None = None,
+        authority: AuthorityReceipt | None = None,
     ) -> AuditNode:
         """Commit mandatory request-response evidence before any terminal response."""
         # PII redaction: replace tenant_id with a one-way hash prefix when
@@ -1976,6 +2046,9 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                 "require_sender_signature": cfg.require_sender_signature,
             },
         )
+        if authority is not None:
+            capture_manifest = dict(capture_manifest or {})
+            capture_manifest["authority"] = authority.evidence()
 
         commit_start = time.perf_counter()
         try:
@@ -2486,6 +2559,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             state, raw_body, tenant_id=principal.tenant_id, endpoint=request.url.path
         )
         request_tenant = _request_tenant(request, principal)
+        authority_receipt = _require_authority(request, state, raw_body, body, request_tenant)
 
         with observability.record_span("aegis.waf.check") as sp:
             waf_result = state.waf.inspect_payload(body)
@@ -2655,6 +2729,9 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                             summary.response_hash if stream_digests is not None else None
                         ),
                         pii_restored=pii_map is not None and pii_map.restored > 0,
+                        capture_manifest=(
+                            authority_receipt.evidence() if authority_receipt is not None else None
+                        ),
                     )
                     observability.STREAM_DURATION.labels(
                         provider="openai", outcome=summary.terminal_outcome
@@ -2888,7 +2965,8 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             upstream_bytes=upstream.content,
             pii_restored=pii_map is not None and pii_map.restored > 0,
             signer_name=_signer(principal),
-            capture_context=dict(request.headers),
+            capture_context=_capture_headers(request),
+            authority=getattr(request.state, "authority_receipt", None),
         )
         _meter(
             principal,
@@ -2957,6 +3035,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
         if not isinstance(max_tokens, int) or isinstance(max_tokens, bool) or max_tokens < 1:
             raise HTTPException(status_code=422, detail="max_tokens must be a positive integer")
         request_tenant = _request_tenant(request, principal)
+        _require_authority(request, state, raw_body, body, request_tenant)
 
         waf_result = state.waf.inspect_payload(body)
         if not waf_result.allowed:
@@ -3273,7 +3352,8 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             upstream_bytes=upstream.content,
             pii_restored=pii_map is not None and pii_map.restored > 0,
             signer_name=_signer(principal),
-            capture_context=dict(request.headers),
+            capture_context=_capture_headers(request),
+            authority=getattr(request.state, "authority_receipt", None),
         )
         _meter(
             principal,
@@ -3314,6 +3394,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             state, raw_body, tenant_id=principal.tenant_id, endpoint=request.url.path
         )
         request_tenant = _request_tenant(request, principal)
+        _require_authority(request, state, raw_body, body, request_tenant)
 
         waf_result = state.waf.inspect_payload(body)
         if not waf_result.allowed:
@@ -3470,7 +3551,8 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             upstream_bytes=upstream.content,
             pii_restored=pii_map is not None and pii_map.restored > 0,
             signer_name=_signer(principal),
-            capture_context=dict(request.headers),
+            capture_context=_capture_headers(request),
+            authority=getattr(request.state, "authority_receipt", None),
         )
         _meter(
             principal,

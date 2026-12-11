@@ -159,6 +159,24 @@ class AegisSettings(BaseSettings):
             "/v1/audit/forensics/export while this is empty."
         ),
     )
+    authority_public_key: str = Field(
+        default="",
+        description=(
+            "Optional hex Ed25519 public key. When set, governed completion endpoints "
+            "require X-Aegis-Authority bound to exact request bytes, effective policy, "
+            "path scope, nonce and expiry. Set via AEGIS_AUTHORITY_PUBLIC_KEY."
+        ),
+    )
+    authority_nonce_db: Path = Field(
+        default=Path("./aegis-authority-nonces.db"),
+        description="SQLite one-time nonce set used by the optional pre-execution authority guard.",
+    )
+    authority_max_ttl_seconds: int = Field(
+        default=300,
+        ge=1,
+        le=3600,
+        description="Maximum signed authority-token lifetime; verification still requires now < expiry.",
+    )
     auth_mode: Literal["api_key", "oidc", "mtls", "api_key_mtls", "oidc_mtls", "aegis_cloud"] = (
         Field(
             default="api_key",
