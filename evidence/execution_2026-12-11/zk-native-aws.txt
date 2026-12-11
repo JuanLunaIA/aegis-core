@@ -1,0 +1,25 @@
+Spartan2 native verification on AWS ADX hardware
+================================================
+
+Date: 2026-12-11
+Host: i-01bb2c7021beba7dc (t3.medium, Cascade Lake, x86_64, adx flag present)
+Build: rust:1.98-bookworm container with python3-dev, glibc 2.36
+Command: cargo test --release --features zk-spartan --test zk_mmr_end_to_end --no-run
+Binary SHA-256: 630ada69ea2b2f3552549bdb0d8ea7fd0f6bb307f52448a65a21e22257eb3c1a
+
+Remote command: curl the binary over a short-lived presigned URL, verify SHA-256,
+then run /tmp/zk_mmr_end_to_end --nocapture --test-threads=1.
+
+Observed output
+---------------
+
+running 7 tests
+test a_blocked_leaf_yields_no_passed_proof ... ok
+test a_proof_from_an_unsatisfiable_witness_verifies_against_nothing ... ok
+test a_proof_round_trips_and_verifies_against_the_true_root ... ok
+test an_unsatisfiable_witness_produces_no_usable_proof ... ok
+test key_derivation_is_a_function_of_the_shape_alone ... ok
+test malformed_bytes_are_refused_rather_than_partially_decoded ... ok
+test verification_refuses_a_proof_about_another_tree ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.57s
