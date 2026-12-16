@@ -30,8 +30,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 import aegis
 from aegis.anchoring.rfc3161 import (
+    CryptographyRFC3161Verifier,
     HTTPXTimestampTransport,
-    OpenSSLRFC3161Verifier,
     RFC3161AnchorClient,
 )
 from aegis.auth.apikey import AuditKeyAuth, ProxyKeyAuth
@@ -1433,11 +1433,11 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             max_spool_bytes=cfg.s3_archive_max_spool_bytes,
         )
     state.rfc3161_client = None
-    if cfg.tsa_url:
+    if cfg.tsa_url and cfg.tsa_ca_file is not None:
         state.rfc3161_client = RFC3161AnchorClient(
             url=cfg.tsa_url,
             transport=HTTPXTimestampTransport(),
-            verifier=OpenSSLRFC3161Verifier(ca_file=cfg.tsa_ca_file),
+            verifier=CryptographyRFC3161Verifier(ca_file=cfg.tsa_ca_file),
             evidence_dir=cfg.tsa_evidence_dir,
         )
     state.archive_task = None
@@ -1782,18 +1782,9 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                 guard = (
                     SeccompGuard(profile_with(extra_syscalls)) if extra_syscalls else SeccompGuard()
                 )
-                if cfg.tsa_url and not guard.is_sandbox:
-                    # REG-D105: RFC 3161 verification runs the openssl binary,
-                    # and the profile forbids execve and process creation. The
-                    # first anchor after lockdown killed the gateway; refuse
-                    # here instead, before the filter is loaded.
-                    raise RuntimeError(
-                        "tsa_url is set, but RFC 3161 anchoring verifies each response "
-                        "with the openssl binary, which the seccomp profile forbids "
-                        "(execve). Unset AEGIS_TSA_URL and timestamp archived segment "
-                        "manifests outside the gateway, or run without the filter "
-                        "(development mode only)."
-                    )
+                # RFC 3161 responses are verified in-process by
+                # CryptographyRFC3161Verifier (no openssl/execve), so TSA
+                # anchoring is compatible with the loaded seccomp filter.
                 if not guard.apply_filter():
                     if cfg.security_enforcement_mode == "strict" and cfg.require_seccomp:
                         raise RuntimeError("strict runtime requires an active seccomp filter")

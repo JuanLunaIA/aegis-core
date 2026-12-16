@@ -12,8 +12,12 @@ Token binding: The HMAC is computed over (token_id ‖ subject ‖ tenant_id ‖
 
 Soft dependency on TPM: the ``TPM2`` backend is selected only when both a TPM
 device (``/dev/tpm0`` / ``/dev/tpmrm0``) **and** the ``tpm2-tools`` CLI are
-present; otherwise the module falls back to ``SOFTWARE`` automatically. No import
-error is raised in either case.
+present. A request for ``TPM2`` that cannot be satisfied fails closed with
+:class:`HardwareTokenError`; it never downgrades silently. Automatic selection
+(``backend=None`` / ``AEGIS_TOKEN_BACKEND=auto``) likewise refuses to fall back
+to ``SOFTWARE`` unless the operator explicitly opts in with
+``AEGIS_TOKEN_ALLOW_SOFTWARE_FALLBACK=1`` (or selects ``software`` explicitly).
+No import error is raised in either case.
 
 TPM2 PCR binding: when the ``TPM2`` backend is active the attestation HMAC is
 additionally bound to the **live PCR digest** read via ``tpm2_pcrread`` over a
@@ -48,6 +52,7 @@ _SIGNING_KEY_ENV: str = "AEGIS_SIGNING_KEY"
 _TTL_ENV: str = "AEGIS_TOKEN_TTL_SECONDS"
 _BACKEND_ENV: str = "AEGIS_TOKEN_BACKEND"
 _PCR_SELECTION_ENV: str = "AEGIS_TOKEN_PCR_SELECTION"
+_FALLBACK_ENV: str = "AEGIS_TOKEN_ALLOW_SOFTWARE_FALLBACK"
 
 _TPM2_PCRREAD: str = "tpm2_pcrread"
 # Bind to the firmware/bootloader/kernel measurement PCRs by default.
@@ -191,16 +196,27 @@ class HardwareTokenManager:
         self._revoked: set[str] = set()
 
         if backend is None:
-            self._backend = TokenBackend.TPM2 if self._tpm2_usable() else TokenBackend.SOFTWARE
+            if self._tpm2_usable():
+                self._backend = TokenBackend.TPM2
+            elif self._software_fallback_allowed():
+                logger.warning(
+                    "TPM2 unavailable; SOFTWARE fallback explicitly allowed by %s",
+                    _FALLBACK_ENV,
+                )
+                self._backend = TokenBackend.SOFTWARE
+            else:
+                raise HardwareTokenError(
+                    "TPM2 is unavailable and SOFTWARE fallback was not explicitly allowed; "
+                    f"set {_BACKEND_ENV}=software or {_FALLBACK_ENV}=1 to opt in"
+                )
         else:
             self._backend = backend
 
         if self._backend is TokenBackend.TPM2 and not self._tpm2_usable():
-            logger.warning(
-                "TPM2 backend requested but a TPM device and/or tpm2-tools is unavailable — "
-                "falling back to SOFTWARE"
+            raise HardwareTokenError(
+                "TPM2 backend requested but a TPM device and/or tpm2-tools is unavailable; "
+                "refusing to downgrade to SOFTWARE"
             )
-            self._backend = TokenBackend.SOFTWARE
 
         logger.debug("HardwareTokenManager initialised with backend=%s", self._backend.value)
 
@@ -221,7 +237,13 @@ class HardwareTokenManager:
 
         ``AEGIS_TOKEN_BACKEND``
             One of ``"tpm2"``, ``"software"``, or ``"auto"`` (default: ``"auto"``).
-            ``"auto"`` selects TPM2 when ``/dev/tpm0`` is readable.
+            ``"auto"`` selects TPM2 when usable and otherwise requires
+            ``AEGIS_TOKEN_ALLOW_SOFTWARE_FALLBACK=1``; an explicit ``"tpm2"``
+            request fails closed when no usable TPM is present.
+
+        ``AEGIS_TOKEN_ALLOW_SOFTWARE_FALLBACK``
+            Set to ``1``/``true`` to permit ``auto`` mode to use the SOFTWARE
+            backend when TPM2 is unavailable. Absent means fail closed.
         """
         raw_key = os.environ.get(_SIGNING_KEY_ENV, "")
         if not raw_key:
@@ -530,6 +552,11 @@ class HardwareTokenManager:
         h.update(struct.pack(">dd", issued_at, expires_at))
         h.update(_length_prefixed(attestation_data))
         return h.hexdigest()
+
+    @staticmethod
+    def _software_fallback_allowed() -> bool:
+        """True only when the operator explicitly opts into SOFTWARE fallback."""
+        return os.environ.get(_FALLBACK_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
 
     @staticmethod
     def _is_tpm_available() -> bool:

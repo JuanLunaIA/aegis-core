@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import hashlib
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from cryptography import x509
@@ -35,6 +36,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
+from aegis.anchoring.rfc3161 import CryptographyRFC3161Verifier
 from aegis.core.rfc3161_cms import CMSVerificationError, verify_timestamp_token
 
 # ── Minimal DER writer, enough to assemble a real TimeStampToken ────────────
@@ -115,19 +117,24 @@ def _make_tsa(ca_key, ca_cert, *, not_before=None, not_after=None):
     return key, cert
 
 
-def _tst_info(imprint: bytes) -> bytes:
-    """A TSTInfo whose messageImprint is *imprint*."""
-    return _seq(
+def _tst_info(imprint: bytes, nonce: int | None = None) -> bytes:
+    """A TSTInfo whose messageImprint is *imprint* (optionally with nonce)."""
+    items = [
         _int(1),
         _oid("1.2.3.4.1"),
         _seq(SHA256_ALG, _octet(imprint)),
         _int(42),
         _tlv(0x18, b"20260916000000Z"),
-    )
+    ]
+    if nonce is not None:
+        items.append(_int(nonce))
+    return _seq(*items)
 
 
-def _build_token(tsa_key, tsa_cert, ca_cert, imprint: bytes, *, corrupt_sig=False) -> bytes:
-    econtent = _tst_info(imprint)
+def _build_token(
+    tsa_key, tsa_cert, ca_cert, imprint: bytes, *, corrupt_sig=False, nonce: int | None = None
+) -> bytes:
+    econtent = _tst_info(imprint, nonce)
     signed_attrs_items = [
         _seq(_oid("1.2.840.113549.1.9.3"), _set(_oid(OID_TST_INFO))),
         _seq(_oid("1.2.840.113549.1.9.4"), _set(_octet(hashlib.sha256(econtent).digest()))),
@@ -255,3 +262,107 @@ def test_garbage_is_rejected_rather_than_parsed() -> None:
         verify_timestamp_token(b"\x30\x03\x02\x01\x00", expected_imprint=IMPRINT)
     with pytest.raises(CMSVerificationError):
         verify_timestamp_token(b"not der at all", expected_imprint=IMPRINT)
+
+
+# ── Pure-Python RFC 3161 verifier (no openssl subprocess) ────────────────────
+
+
+def _build_tsr(token: bytes | None, status: int = 0) -> bytes:
+    status_info = _seq(_int(status))
+    if token is None:
+        return _seq(status_info)
+    return _seq(status_info, token)
+
+
+def _ca_pem(tmp_path: Path, cert) -> Path:
+    path = tmp_path / "tsa-ca.pem"
+    path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    return path
+
+
+def test_pure_python_verifier_accepts_valid_tsr_with_nonce(tmp_path: Path, pki) -> None:
+    ca_key, ca_cert, tsa_key, tsa_cert = pki
+    nonce = 987654321
+    token = _build_token(tsa_key, tsa_cert, ca_cert, IMPRINT, nonce=nonce)
+    verifier = CryptographyRFC3161Verifier(ca_file=_ca_pem(tmp_path, ca_cert))
+    result = verifier.verify(
+        request_der=b"request",
+        response_der=_build_tsr(token),
+        expected_imprint=IMPRINT,
+        expected_nonce=nonce,
+    )
+    assert result.cms_trusted is True
+    assert result.pki_status == 0
+    assert result.message_imprint == IMPRINT
+    assert result.nonce == nonce
+
+
+def test_pure_python_verifier_rejects_wrong_nonce(tmp_path: Path, pki) -> None:
+    ca_key, ca_cert, tsa_key, tsa_cert = pki
+    token = _build_token(tsa_key, tsa_cert, ca_cert, IMPRINT, nonce=111)
+    verifier = CryptographyRFC3161Verifier(ca_file=_ca_pem(tmp_path, ca_cert))
+    result = verifier.verify(
+        request_der=b"request",
+        response_der=_build_tsr(token),
+        expected_imprint=IMPRINT,
+        expected_nonce=222,
+    )
+    assert result.cms_trusted is False
+    assert result.detail is not None
+    assert "nonce" in result.detail
+
+
+def test_pure_python_verifier_rejects_rejected_status(tmp_path: Path, pki) -> None:
+    ca_key, ca_cert, tsa_key, tsa_cert = pki
+    token = _build_token(tsa_key, tsa_cert, ca_cert, IMPRINT, nonce=5)
+    verifier = CryptographyRFC3161Verifier(ca_file=_ca_pem(tmp_path, ca_cert))
+    result = verifier.verify(
+        request_der=b"request",
+        response_der=_build_tsr(token, status=2),
+        expected_imprint=IMPRINT,
+        expected_nonce=5,
+    )
+    assert result.cms_trusted is False
+    assert result.pki_status == 2
+
+
+def test_pure_python_verifier_rejects_untrusted_ca(tmp_path: Path, pki) -> None:
+    ca_key, ca_cert, tsa_key, tsa_cert = pki
+    other_key, other_cert = _make_ca("Other Root CA")
+    token = _build_token(tsa_key, tsa_cert, ca_cert, IMPRINT, nonce=7)
+    verifier = CryptographyRFC3161Verifier(ca_file=_ca_pem(tmp_path, other_cert))
+    result = verifier.verify(
+        request_der=b"request",
+        response_der=_build_tsr(token),
+        expected_imprint=IMPRINT,
+        expected_nonce=7,
+    )
+    assert result.cms_trusted is False
+
+
+def test_pure_python_verifier_rejects_malformed_and_missing_token(tmp_path: Path, pki) -> None:
+    ca_key, ca_cert, tsa_key, tsa_cert = pki
+    verifier = CryptographyRFC3161Verifier(ca_file=_ca_pem(tmp_path, ca_cert))
+    malformed = verifier.verify(
+        request_der=b"request",
+        response_der=b"not der",
+        expected_imprint=IMPRINT,
+        expected_nonce=1,
+    )
+    assert malformed.cms_trusted is False
+    no_token = verifier.verify(
+        request_der=b"request",
+        response_der=_build_tsr(None, status=0),
+        expected_imprint=IMPRINT,
+        expected_nonce=1,
+    )
+    assert no_token.cms_trusted is False
+
+
+def test_pure_python_verifier_requires_valid_ca_file(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="does not exist"):
+        CryptographyRFC3161Verifier(ca_file=tmp_path / "missing.pem")
+    invalid = tmp_path / "invalid.pem"
+    invalid.write_text("not a certificate\n")
+    with pytest.raises(ValueError, match="not valid PEM"):
+        CryptographyRFC3161Verifier(ca_file=invalid)

@@ -141,22 +141,22 @@ class TestScopedKeyRegistry:
         return ScopedKeyRegistry(valid_keys=self._KEYS, scope_map=scope_map)
 
     # ── validate() ──────────────────────────────────────────────────────
-    def test_valid_key_returns_scopes(self):
+    def test_valid_key_without_mapping_gets_no_scopes(self):
         reg = self._registry_no_scope_map()
         scopes = reg.validate("alpha-key")
         assert isinstance(scopes, frozenset)
-        assert SCOPE_AUDIT_READ in scopes
+        assert scopes == frozenset()
 
     def test_invalid_key_raises_key_error(self):
         reg = self._registry_no_scope_map()
         with pytest.raises(KeyError):
             reg.validate("nonexistent-key")
 
-    def test_key_not_in_scope_map_gets_all_scopes(self):
+    def test_key_not_in_scope_map_gets_no_scopes(self):
         reg = self._registry_with_scope_map()
-        # gamma-key is valid but not in scope_map
+        # gamma-key is valid but not in scope_map: fail closed, never ALL_SCOPES.
         scopes = reg.validate("gamma-key")
-        assert scopes == ALL_SCOPES
+        assert scopes == frozenset()
 
     def test_key_in_scope_map_gets_restricted_scopes(self):
         reg = self._registry_with_scope_map()
@@ -164,9 +164,15 @@ class TestScopedKeyRegistry:
         assert scopes == frozenset({SCOPE_AUDIT_READ})
         assert SCOPE_PROXY_COMPLETIONS not in scopes
 
-    def test_no_scope_map_gives_all_scopes(self):
+    def test_no_scope_map_gives_no_scopes(self):
         reg = self._registry_no_scope_map()
-        assert reg.validate("alpha-key") == ALL_SCOPES
+        assert reg.validate("alpha-key") == frozenset()
+
+    def test_require_scope_without_mapping_is_denied(self):
+        reg = self._registry_no_scope_map()
+        with pytest.raises(ScopeViolationError) as exc_info:
+            reg.require_scope("alpha-key", SCOPE_AUDIT_READ)
+        assert exc_info.value.key_scopes == frozenset()
 
     # ── require_scope() ─────────────────────────────────────────────────
     def test_require_scope_valid_key_has_scope(self):
@@ -221,7 +227,7 @@ class TestScopedKeyRegistry:
     # ── from_config() classmethod ────────────────────────────────────────
     def test_from_config_empty_scope_config(self):
         reg = ScopedKeyRegistry.from_config(self._KEYS, "")
-        assert reg.validate("alpha-key") == ALL_SCOPES
+        assert reg.validate("alpha-key") == frozenset()
 
     def test_from_config_with_scope_restriction(self):
         config = "alpha-key:audit:read"
@@ -235,11 +241,11 @@ class TestScopedKeyRegistry:
         assert reg.validate("alpha-key") == frozenset({"audit:read"})
         assert reg.validate("beta-key") == frozenset({"proxy:completions", "audit:analytics"})
 
-    def test_from_config_unconfigured_key_gets_all_scopes(self):
+    def test_from_config_unconfigured_key_gets_no_scopes(self):
         config = "alpha-key:audit:read"
         reg = ScopedKeyRegistry.from_config(self._KEYS, config)
-        # gamma-key is valid but not in config → ALL_SCOPES
-        assert reg.validate("gamma-key") == ALL_SCOPES
+        # gamma-key is valid but not in config → fail closed, no scopes.
+        assert reg.validate("gamma-key") == frozenset()
 
 
 class TestScopedKeyRegistryIntegration:
@@ -257,9 +263,16 @@ class TestScopedKeyRegistryIntegration:
         with pytest.raises(ScopeViolationError):
             reg.require_scope("proxy-key", SCOPE_AUDIT_EXPORT)
 
-    def test_full_key_has_all_scopes(self):
+    def test_empty_scope_config_gives_no_scopes(self):
         keys = frozenset({"full-key"})
         reg = ScopedKeyRegistry.from_config(keys, "")
+        with pytest.raises(ScopeViolationError):
+            reg.require_scope("full-key", SCOPE_AUDIT_READ)
+
+    def test_explicit_full_scope_assignment_works(self):
+        keys = frozenset({"full-key"})
+        config = "full-key:" + ",".join(sorted(ALL_SCOPES))
+        reg = ScopedKeyRegistry.from_config(keys, config)
         for scope in ALL_SCOPES:
             # Must not raise
             reg.require_scope("full-key", scope)

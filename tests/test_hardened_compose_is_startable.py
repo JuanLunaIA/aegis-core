@@ -52,10 +52,16 @@ def test_compose_supplies_every_value_strict_startup_requires() -> None:
         "AEGIS_REDIS_URL",
         "AEGIS_BACKEND_URL",
         "AEGIS_BACKEND_API_KEY",
+        "AEGIS_TSA_URL",
+        "AEGIS_TSA_CA_FILE",
+        "AEGIS_S3_ARCHIVE_BUCKET",
+        "AEGIS_MAX_WAL_BYTES",
     ):
         assert name in env, f"compose never sets {name}; strict startup refuses without it"
         assert AegisSettings.model_fields.get(name.removeprefix("AEGIS_").lower()) is not None
     assert env["AEGIS_RATE_LIMIT_BACKEND"] == "redis"
+    assert env["AEGIS_S3_ARCHIVE_ENABLED"] == "true"
+    assert env["AEGIS_S3_ARCHIVE_LOCK_MODE"] == "COMPLIANCE"
 
 
 def test_compose_network_can_reach_the_upstream_and_be_reached() -> None:

@@ -12,9 +12,9 @@ These tests pin the fixed behaviour on the same real-ledger path — write a
 chain, rewrite the WAL the way the attack did, reopen, and ask the ledger:
 a label rewrite is a positive detection (``invalid``), it fails
 ``verify_integrity``, and it cannot buy a stronger tier from the assurance
-property. The last test pins the *documented residual* (UC-054): material
-that is well-shaped for a tier this build has no verifier for cannot be
-distinguished from a fabricated, well-shaped claim.
+property. The last test pins the closed ``UC-054`` boundary: well-shaped
+material for a ``pkcs11-*`` tier is now verified, so a fabricated claim is
+``invalid`` rather than silently accepted as a hardware-attested tier.
 """
 
 from __future__ import annotations
@@ -178,26 +178,18 @@ def test_pkcs11_labelled_node_without_public_key_is_invalid(tmp_path):
         ledger.close()
 
 
-# ── documented residual boundary (UC-054) ─────────────────────────────────────
+# ── closed residual boundary (UC-054) ─────────────────────────────────────────
 
 
-def test_well_shaped_claim_for_an_unverifiable_tier_reports_unverified(tmp_path):
-    """The residual this fix does not close, pinned so it stays visible.
+def test_well_shaped_claim_for_a_pkcs11_tier_is_invalid(tmp_path):
+    """A fabricated hardware-tier claim is now checked and rejected.
 
-    Rewriting the label AND supplying well-shaped material for a tier this
-    build has no verifier for is shape-consistent, so it reads as
-    ``unverified`` rather than ``invalid``, and the sweep does not fail on
-    it. Distinguishing a fabricated claim from a genuine HSM signature needs
-    the deployment's PKCS#11 library — the boundary is published as UC-054.
-
-    AUD-27 (2026-09-21) bound the label into the signed payload, which removes
-    the *other* half of this residual for records written since: the claim can no
-    longer be rewritten without invalidating the signature, so a deployment that
-    holds the tier's key rejects it. This record still reads ``unverified`` here
-    because that half is exactly what this build cannot do. The binding —
-    including that the same relabel is refused once a verifier exists, and that a
-    pre-binding record keeps the old reading — is pinned in
-    ``tests/test_signature_scheme_binding.py``.
+    Before UC-054 closed, rewriting the label AND supplying well-shaped
+    material for a ``pkcs11-*`` tier was shape-consistent, so it read as
+    ``unverified`` and kept the ``ASYMMETRIC_HARDWARE_ATTESTED`` tier. The
+    ledger now verifies RSA-PSS / ECDSA signatures against the exported SPKI
+    key, so this fabricated material is a positive detection: ``invalid``,
+    integrity fails, and the assurance floors at ``UNSIGNED``.
     """
 
     wal = tmp_path / "audit.jsonl"
@@ -213,10 +205,8 @@ def test_well_shaped_claim_for_an_unverifiable_tier_reports_unverified(tmp_path)
     try:
         node = ledger.chain[0]
         assert scheme_material_inconsistency(node) is None
-        assert ledger.signature_status(node) == "unverified"
-        assert ledger.verify_integrity() == (True, None)  # non-fatal by design
-        assert (
-            ledger.signature_assurance == SignatureAssurance.ASYMMETRIC_HARDWARE_ATTESTED
-        )  # residual: the claim is well-shaped and this build cannot check it
+        assert ledger.signature_status(node) == "invalid"
+        assert ledger.verify_integrity() == (False, 0)
+        assert ledger.signature_assurance == SignatureAssurance.UNSIGNED
     finally:
         ledger.close()

@@ -269,6 +269,49 @@ def verify_timestamp_token(
     )
 
 
+def parse_time_stamp_response(response_der: bytes) -> tuple[int, bytes | None]:
+    """Return ``(pki_status, time_stamp_token_der_or_None)`` from a TimeStampResp."""
+    if not isinstance(response_der, bytes) or not response_der:
+        raise CMSVerificationError("timestamp response is empty")
+    tag, body, end = _tlv(response_der)
+    if tag != 0x30 or end != len(response_der):
+        raise CMSVerificationError("timestamp response is not a single DER SEQUENCE")
+    items = _children(body)
+    if not items or items[0][0] != 0x30:
+        raise CMSVerificationError("TimeStampResp missing PKIStatusInfo")
+    status_items = _children(items[0][1])
+    if not status_items or status_items[0][0] != 0x02 or not status_items[0][1]:
+        raise CMSVerificationError("PKIStatusInfo missing status INTEGER")
+    status = int.from_bytes(status_items[0][1], "big")
+    token = None
+    if len(items) >= 2:
+        if items[1][0] != 0x30:
+            raise CMSVerificationError("TimeStampToken is not a ContentInfo SEQUENCE")
+        token = _reencode(0x30, items[1][1])
+    return status, token
+
+
+def extract_tst_info_nonce(tst_info: bytes) -> int | None:
+    """Return the optional nonce INTEGER from a DER TSTInfo, or None."""
+    tag, body, _ = _tlv(tst_info)
+    if tag != 0x30:
+        raise CMSVerificationError("TSTInfo is not a SEQUENCE")
+    seen_time = False
+    for field_tag, field_value in _children(body):
+        if not seen_time:
+            if field_tag == 0x18:
+                seen_time = True
+            continue
+        if field_tag == 0x02:
+            if not field_value:
+                raise CMSVerificationError("TSTInfo nonce is empty")
+            return int.from_bytes(field_value, "big")
+        if field_tag in (0x30, 0x01):
+            continue
+        break
+    return None
+
+
 def _extract_message_imprint(tst_info: bytes) -> bytes:
     """Pull ``messageImprint.hashedMessage`` out of a DER ``TSTInfo``."""
     tag, body, _ = _tlv(tst_info)

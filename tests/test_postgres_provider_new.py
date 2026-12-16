@@ -180,14 +180,83 @@ async def test_write_node_success():
         client_id="client1",
     )
 
-    # P0.4 RLS: two calls - set_tenant_context + INSERT
-    assert mock_conn.execute.call_count == 2
-    # First call: set_tenant_context
-    first_call = mock_conn.execute.call_args_list[0]
-    assert "set_tenant_context" in str(first_call)
-    # Second call: INSERT
-    second_call = mock_conn.execute.call_args_list[1]
-    assert "INSERT INTO audit_nodes" in str(second_call)
+    # P0.4 RLS: set_tenant_context + INSERT + reset_tenant_context
+    assert mock_conn.execute.call_count == 3
+    calls = [str(call) for call in mock_conn.execute.call_args_list]
+    assert "set_tenant_context" in calls[0]
+    assert "INSERT INTO audit_nodes" in calls[1]
+    assert "reset_tenant_context" in calls[2]
+
+
+@pytest.mark.asyncio
+async def test_write_node_resets_tenant_context_on_insert_failure():
+    p = _make_provider()
+    mock_pool, mock_conn = _make_mock_pool()
+    mock_conn.execute = AsyncMock(side_effect=[None, Exception("insert failed"), None])
+    p._pool = mock_pool
+
+    with pytest.raises(RuntimeError, match="write_node failed"):
+        await p.write_node(
+            node_id="n1",
+            timestamp="2024-01-01T00:00:00Z",
+            node_data={},
+            request_hash="r",
+            response_hash="s",
+            merkle_root="m",
+            signature="sig",
+            client_id="c",
+        )
+
+    assert "reset_tenant_context" in str(mock_conn.execute.call_args_list[-1])
+
+
+@pytest.mark.asyncio
+async def test_get_latest_node_resets_stale_tenant_context():
+    p = _make_provider()
+    mock_pool, mock_conn = _make_mock_pool()
+    p._pool = mock_pool
+
+    await p.get_latest_node()
+
+    assert mock_conn.execute.call_count == 1
+    assert "reset_tenant_context" in str(mock_conn.execute.call_args_list[0])
+
+
+@pytest.mark.asyncio
+async def test_list_nodes_resets_tenant_context_after_read():
+    p = _make_provider()
+    mock_pool, mock_conn = _make_mock_pool()
+    p._pool = mock_pool
+
+    await p.list_nodes(10, 0, tenant_id="tenant-a")
+
+    calls = [str(call) for call in mock_conn.execute.call_args_list]
+    assert any("set_tenant_context" in call for call in calls)
+    assert "reset_tenant_context" in calls[-1]
+
+
+@pytest.mark.asyncio
+async def test_write_node_atomic_resets_tenant_context_after_transaction():
+    p = _make_provider()
+    mock_pool, mock_conn = _make_mock_pool()
+    mock_conn.fetchval = AsyncMock(return_value="n1")
+    p._pool = mock_pool
+
+    await p.write_node_atomic(
+        node_id="n1",
+        timestamp="2024-01-01T00:00:00Z",
+        node_data={},
+        request_hash="r",
+        response_hash="s",
+        merkle_root="m",
+        signature="sig",
+        client_id="tenant-a",
+        expected_prev_hash="0" * 64,
+    )
+
+    calls = [str(call) for call in mock_conn.execute.call_args_list]
+    assert any("set_tenant_context" in call for call in calls)
+    assert "reset_tenant_context" in calls[-1]
 
 
 @pytest.mark.asyncio

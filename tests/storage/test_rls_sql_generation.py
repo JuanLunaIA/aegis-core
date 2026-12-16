@@ -40,6 +40,24 @@ class TestRLSSQLGeneration:
         sql = _DDL_ENABLE_RLS.strip()
         assert "ALTER TABLE audit_nodes ENABLE ROW LEVEL SECURITY" in sql
 
+    def test_ddl_force_rls(self) -> None:
+        """FORCE RLS must apply policies to the table owner too."""
+        from aegis_server.storage.postgres_provider import _DDL_FORCE_RLS
+
+        sql = _DDL_FORCE_RLS.strip()
+        assert "ALTER TABLE audit_nodes FORCE ROW LEVEL SECURITY" in sql
+
+    def test_insert_sql_populates_tenant_id_from_client_id(self) -> None:
+        """INSERTs must populate the RLS tenant column, not leave the '' default."""
+        from aegis_server.storage.postgres_provider import _INSERT_ATOMIC_SQL, _INSERT_SQL
+
+        insert_sql = " ".join(_INSERT_SQL.split())
+        assert "client_id, tenant_id, node_data" in insert_sql
+        assert "$7, $7, $8" in insert_sql
+        atomic_sql = " ".join(_INSERT_ATOMIC_SQL.split())
+        assert "client_id, tenant_id, node_data, prev_hash" in atomic_sql
+        assert "$1, $2, $3, $4, $5, $6, $7, $7, $8, $9" in atomic_sql
+
     def test_rls_policy_select(self) -> None:
         """SELECT policy must use current_setting for tenant_id."""
         from aegis_server.storage.postgres_provider import _DDL_RLS_POLICY_SELECT
@@ -104,6 +122,7 @@ class TestRLSSQLGeneration:
             "_DDL_TENANT_ID_COLUMN",
             "_DDL_BACKFILL_TENANT_ID",
             "_DDL_ENABLE_RLS",
+            "_DDL_FORCE_RLS",
             "_DDL_RLS_POLICY_SELECT",
             "_DDL_RLS_POLICY_INSERT",
             "_DDL_RLS_POLICY_UPDATE",

@@ -31,6 +31,8 @@ from enum import StrEnum
 from typing import Any
 
 from aegis import __version__ as aegis_version
+from aegis.core.report_signing import sign_report as _sign_report_attachment
+from aegis.core.report_signing import verify_report_signatures as _verify_report_signatures
 
 
 class ReportClassification(StrEnum):
@@ -94,13 +96,15 @@ class ForensicReport:
     chain_root_hash: str
     legal_admissibility: str
     integrity_seal: str
+    signatures: dict[str, Any] | None = None
 
     # ─────────────────────────────────────────────────────────────────────
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-safe dict of all report fields."""
         d = asdict(self)
-        # ReportClassification is a str Enum — asdict gives the .value already
+        if not self.signatures:
+            d.pop("signatures", None)
         return d
 
     def to_json(self) -> str:
@@ -112,10 +116,12 @@ class ForensicReport:
 
         The seal binds all report content so any post-generation modification
         of a field (including metadata, sections, and node summaries) is
-        detectable.
+        detectable. Detached ``signatures`` are excluded so signing does not
+        invalidate the seal.
         """
         d = self.to_dict()
         d.pop("integrity_seal", None)
+        d.pop("signatures", None)
         canonical = json.dumps(d, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -514,3 +520,49 @@ class ForensicReportBuilder:
         )
 
         return sections
+
+
+def _report_signing_payload(report: ForensicReport | dict[str, Any]) -> bytes:
+    data = report.to_dict() if isinstance(report, ForensicReport) else dict(report)
+    body = {key: value for key, value in data.items() if key != "signatures"}
+    return json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def sign_report_artifact(
+    report: ForensicReport,
+    *,
+    ed25519_private_key: bytes | None = None,
+    pqc_signer: Any | None = None,
+    rfc3161_token: bytes | None = None,
+    rfc3161_subject_sha256: str | None = None,
+    rfc3161_tsa_url: str = "",
+) -> ForensicReport:
+    """Attach detached asymmetric and/or RFC 3161 signatures to a report."""
+    report.signatures = _sign_report_attachment(
+        _report_signing_payload(report),
+        ed25519_private_key=ed25519_private_key,
+        pqc_signer=pqc_signer,
+        rfc3161_token=rfc3161_token,
+        rfc3161_subject_sha256=rfc3161_subject_sha256,
+        rfc3161_tsa_url=rfc3161_tsa_url,
+    )
+    return report
+
+
+def verify_report_artifact_signatures(
+    report: ForensicReport | dict[str, Any],
+    *,
+    trusted_ed25519_hex: str | None = None,
+    trusted_pqc_hex: str | None = None,
+) -> bool:
+    """Verify a report's detached signatures against pinned public keys."""
+    data = report.to_dict() if isinstance(report, ForensicReport) else dict(report)
+    attachment = data.get("signatures")
+    if not isinstance(attachment, dict):
+        return False
+    return _verify_report_signatures(
+        _report_signing_payload(data),
+        attachment,
+        trusted_ed25519_hex=trusted_ed25519_hex,
+        trusted_pqc_hex=trusted_pqc_hex,
+    )

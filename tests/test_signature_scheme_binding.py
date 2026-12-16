@@ -216,14 +216,15 @@ def test_the_stream_terminal_path_binds_its_scheme(tmp_path):
 # ── 3. additive: pre-binding signatures still verify ──────────────────────────
 
 
-def test_a_pre_binding_signature_still_verifies_and_keeps_the_old_boundary(tmp_path):
+def test_a_pre_binding_signature_still_verifies_and_a_relabel_is_now_caught(tmp_path):
     """A record signed before the binding must not be invalidated by it.
 
     The signature is replaced with one over the annotated (scheme-less) payload,
     which is exactly the material the pre-binding code signed. It verifies via
-    the older candidate, and the record's label is *not* anchored — the same
-    relabelling that a bound record now catches still reads ``unverified`` here.
-    That residual is the published boundary of ``UC-054`` (b), not a regression.
+    the older candidate, so the binding is additive. A relabel into a verifiable
+    tier is now rejected outright: the PKCS#11 verifier checks the supplied
+    material against the signature and reports ``invalid`` instead of the old
+    ``unverified`` residual.
     """
 
     wal = tmp_path / "audit.jsonl"
@@ -241,8 +242,9 @@ def test_a_pre_binding_signature_still_verifies_and_keeps_the_old_boundary(tmp_p
     finally:
         ledger.close()
 
-    # Relabel the legacy record into a tier this build cannot verify. Material
-    # stays shape-consistent, so the reading is "unverified" — the boundary.
+    # Relabel the legacy record into a tier the ledger now verifies. Material
+    # stays shape-consistent, so the scheme fence passes and the verifier
+    # rejects the fabricated claim as ``invalid``.
     _rewrite_wal(
         wal,
         signature_scheme="pkcs11-ecdsa-sha256",
@@ -253,7 +255,7 @@ def test_a_pre_binding_signature_still_verifies_and_keeps_the_old_boundary(tmp_p
     try:
         relabelled = ledger.chain[0]
         assert scheme_material_inconsistency(relabelled) is None
-        assert ledger.signature_status(relabelled) == "unverified"
+        assert ledger.signature_status(relabelled) == "invalid"
     finally:
         ledger.close()
 

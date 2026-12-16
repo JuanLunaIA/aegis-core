@@ -39,6 +39,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from aegis.core.report_signing import sign_report as _sign_report_attachment
+from aegis.core.report_signing import verify_report_signatures as _verify_report_signatures
+
 # ── Dataclass ─────────────────────────────────────────────────────────────────
 
 
@@ -56,6 +59,7 @@ class CustodyTransferRecord:
     authorization: str
     extra: dict[str, Any] = field(default_factory=dict)
     transfer_sig: str = ""
+    asymmetric_signatures: dict[str, Any] = field(default_factory=dict)
 
     # Schema version — bumped when fields are added.
     _VERSION: str = field(default="1", init=False, repr=False, compare=False)
@@ -78,6 +82,8 @@ class CustodyTransferRecord:
     def to_dict(self) -> dict[str, Any]:
         d = self._body_dict()
         d["transfer_sig"] = self.transfer_sig
+        if self.asymmetric_signatures:
+            d["asymmetric_signatures"] = self.asymmetric_signatures
         return d
 
     @classmethod
@@ -93,6 +99,10 @@ class CustodyTransferRecord:
             authorization=d.get("authorization", ""),
             extra=d.get("extra", {}),
         )
+        signatures = d.get("asymmetric_signatures") or {}
+        if not isinstance(signatures, dict):
+            raise TypeError("asymmetric_signatures must be an object")
+        rec.asymmetric_signatures = signatures
         rec.transfer_sig = d.get("transfer_sig", "")
         return rec
 
@@ -125,11 +135,24 @@ class CustodyTransferLog:
         Use AEGIS_SIGNING_KEY (never an API key).
     """
 
-    def __init__(self, path: str | Path, signing_key: str) -> None:
+    def __init__(
+        self,
+        path: str | Path,
+        signing_key: str,
+        *,
+        ed25519_private_key: bytes | None = None,
+        pqc_signer: Any | None = None,
+        ed25519_public_key: bytes | None = None,
+        pqc_public_key: bytes | None = None,
+    ) -> None:
         if not signing_key:
             raise ValueError("signing_key must be non-empty")
         self.path = Path(path)
         self._key = signing_key.encode()
+        self._ed25519_private_key = ed25519_private_key
+        self._pqc_signer = pqc_signer
+        self._ed25519_public_key = ed25519_public_key
+        self._pqc_public_key = pqc_public_key
         self._count = 0
 
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -160,6 +183,9 @@ class CustodyTransferLog:
         authorization: str = "",
         extra: dict[str, Any] | None = None,
         timestamp_iso: str | None = None,
+        rfc3161_token: bytes | None = None,
+        rfc3161_subject_sha256: str | None = None,
+        rfc3161_tsa_url: str = "",
     ) -> CustodyTransferRecord:
         """Append a signed custody transfer record and fsync."""
         if timestamp_iso is None:
@@ -177,6 +203,20 @@ class CustodyTransferLog:
             extra=extra or {},
         )
         rec.transfer_sig = _sign_record(rec, self._key)
+        if (
+            self._ed25519_private_key is not None
+            or self._pqc_signer is not None
+            or rfc3161_token is not None
+        ):
+            canonical = json.dumps(rec._body_dict(), sort_keys=True, separators=(",", ":"))
+            rec.asymmetric_signatures = _sign_report_attachment(
+                canonical.encode(),
+                ed25519_private_key=self._ed25519_private_key,
+                pqc_signer=self._pqc_signer,
+                rfc3161_token=rfc3161_token,
+                rfc3161_subject_sha256=rfc3161_subject_sha256,
+                rfc3161_tsa_url=rfc3161_tsa_url,
+            )
 
         with self.path.open("a") as fh:
             fcntl.flock(fh, fcntl.LOCK_EX)
@@ -227,6 +267,24 @@ class CustodyTransferLog:
                         f"line {lineno}: HMAC verification failed "
                         f"(record may have been tampered with)"
                     )
+
+                if rec.asymmetric_signatures:
+                    canonical = json.dumps(rec._body_dict(), sort_keys=True, separators=(",", ":"))
+                    ed_pin = (
+                        self._ed25519_public_key.hex()
+                        if self._ed25519_public_key is not None
+                        else None
+                    )
+                    pqc_pin = (
+                        self._pqc_public_key.hex() if self._pqc_public_key is not None else None
+                    )
+                    if not _verify_report_signatures(
+                        canonical.encode(),
+                        rec.asymmetric_signatures,
+                        trusted_ed25519_hex=ed_pin,
+                        trusted_pqc_hex=pqc_pin,
+                    ):
+                        errors.append(f"line {lineno}: asymmetric signature verification failed")
 
                 expected_index += 1
 

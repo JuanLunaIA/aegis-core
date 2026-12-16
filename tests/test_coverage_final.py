@@ -156,6 +156,32 @@ def test_compute_entropy_gpu_rejects_non_1d():
 # ── app startup: seccomp enforcement failure in a non-sandbox environment ──────
 
 
+def _write_strict_ca(tmp_path) -> object:
+    from datetime import UTC, datetime, timedelta
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Strict Test TSA Root")])
+    now = datetime.now(UTC)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=365))
+        .sign(key, hashes.SHA256())
+    )
+    path = tmp_path / "strict-tsa-ca.pem"
+    path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    return path
+
+
 def _seccomp_settings(tmp_path) -> AegisSettings:
     key = "sk-key"
     identity_key = "i" * 32
@@ -180,6 +206,13 @@ def _seccomp_settings(tmp_path) -> AegisSettings:
         rate_limit_backend="redis",
         signing_key="a" * 64,
         wal_path=str(tmp_path / "seccomp.wal.jsonl"),
+        tsa_url="https://tsa.invalid/tsr",
+        tsa_ca_file=_write_strict_ca(tmp_path),
+        s3_archive_enabled=True,
+        s3_archive_bucket="evidence-bucket",
+        max_wal_bytes=1_048_576,
+        s3_archive_spool_dir=tmp_path / "spool",
+        s3_archive_journal_path=tmp_path / "archive.sqlite3",
     )
 
 

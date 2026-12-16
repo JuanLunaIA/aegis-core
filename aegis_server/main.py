@@ -348,7 +348,12 @@ def _require_auth(
         )
     key = auth_header.removeprefix("Bearer ").strip()
     valid_keys = settings.get_api_keys()
-    if valid_keys and not constant_time_key_in(key, valid_keys):
+    if not valid_keys:
+        raise HTTPException(
+            status_code=503,
+            detail="No API keys configured on server; authentication impossible.",
+        )
+    if not constant_time_key_in(key, valid_keys):
         raise HTTPException(status_code=403, detail="Invalid API key")
     return key
 
@@ -370,7 +375,12 @@ def _require_audit_auth(
         raise HTTPException(status_code=401, detail="Missing Authorization header")
     key = auth_header.removeprefix("Bearer ").strip()
     valid_keys = settings.get_audit_api_keys()
-    if valid_keys and not constant_time_key_in(key, valid_keys):
+    if not valid_keys:
+        raise HTTPException(
+            status_code=503,
+            detail="No audit API keys configured on server; authentication impossible.",
+        )
+    if not constant_time_key_in(key, valid_keys):
         raise HTTPException(
             status_code=403, detail="Invalid or insufficient API key for audit access"
         )

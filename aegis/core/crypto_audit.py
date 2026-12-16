@@ -92,7 +92,12 @@ from aegis.core.group_commit import (
     GroupCommitStats,
     WalDurabilityError,
 )
-from aegis.core.hsm import HSMSigningBackend, HSMUnavailableError
+from aegis.core.hsm import (
+    PKCS11_SCHEMES,
+    HSMSigningBackend,
+    HSMUnavailableError,
+    verify_pkcs11_signature,
+)
 from aegis.core.mmr import (
     HASH_SCHEME_V1,
     HASH_SCHEME_V2,
@@ -623,8 +628,9 @@ def _pinned_assurance(node: AuditNode, trusted_keys: frozenset[str] | None) -> S
 #: pinned by the verifier before a signature under it attributes anything.
 #: ``ed25519-fallback`` is not listed: its key is minted per node and can never
 #: be pinned, which is why its tier is already ``COMPROMISED_EPHEMERAL``. The
-#: ``pkcs11-*`` tiers have no verifier in this build (``UC-054``).
-_PINNED_KEY_SCHEMES: Final[frozenset[str]] = frozenset({"pqc-ml-dsa"})
+#: ``pkcs11-*`` tiers are verified against the exported SPKI key and only
+#: attribute when that key is pinned, like ``pqc-ml-dsa``.
+_PINNED_KEY_SCHEMES: Final[frozenset[str]] = frozenset({"pqc-ml-dsa"}) | PKCS11_SCHEMES
 
 
 @dataclass
@@ -2083,8 +2089,10 @@ class CryptographicAuditLedger:
         3. Each node's signature is valid under its declared scheme through
            the dispatcher in :meth:`signature_status`; an invalid signature,
            a scheme/material mismatch, or an unrecognised scheme fails the
-           sweep. A signature this build cannot check reports ``unverified``
-           and does not fail — the published boundary is ``UC-054``.
+           sweep. A signature the verifier cannot check (no signing key in
+           memory, ML-DSA extension absent, or an unpinned asymmetric key)
+           reports ``unverified`` and does not fail outside strict mode;
+           strict mode rejects unpinned asymmetric tiers.
 
         Returns:
             (True, None) if valid; (False, error_index) on first violation.
@@ -2145,9 +2153,9 @@ class CryptographicAuditLedger:
                 return False, i
             # Signature verification runs through the scheme dispatcher for
             # every node, not only for HMAC-labelled ones: a rewritten label
-            # or a failed verification is a violation. A tier this build has
-            # no verifier for reports ``unverified`` and does not fail the
-            # sweep — that boundary is published as UC-054.
+            # or a failed verification is a violation. A tier whose key the
+            # verifier cannot load reports ``unverified`` and does not fail
+            # the sweep outside strict mode.
             if status == "invalid":
                 logger.error(
                     "Integrity violation: node %d signature invalid (scheme %s)",
@@ -2182,15 +2190,15 @@ class CryptographicAuditLedger:
         so a rewritten label is a positive detection rather than an absence
         of information. ``unverified`` is reserved for material that is
         consistent with its scheme but whose origin this verifier cannot
-        establish: no signing key in memory, an HSM / ML-DSA tier whose
-        verifier is not available here, an ``ed25519-fallback`` signature
-        (checked, but only against the one-node key the record carries), or an
-        ML-DSA signature checked against the record's own key because the
+        establish: no signing key in memory, an ML-DSA tier whose extension is
+        not available here, an ``ed25519-fallback`` signature (checked, but
+        only against the one-node key the record carries), or an ML-DSA or
+        PKCS#11 signature checked against the record's own key because the
         verifier pins none.
 
         Asymmetric keys are pinned (:meth:`_trusted_signing_keys`): an ML-DSA
-        node signed under a key outside the verifier's trusted set is
-        ``invalid`` whenever that set is non-empty, so a WAL rewritten and
+        or PKCS#11 node signed under a key outside the verifier's trusted set
+        is ``invalid`` whenever that set is non-empty, so a WAL rewritten and
         re-signed under an attacker's own key does not verify.
 
         Since AUD-27 the candidate material includes the node's own declared
@@ -2253,6 +2261,23 @@ class CryptographicAuditLedger:
                     # With no trusted key the check is against the record's
                     # own key, which is circular (CLM-095): consistent, not
                     # attributed.
+                    return "valid" if trusted else "unverified"
+                return "invalid"
+            if node.signature_scheme in PKCS11_SCHEMES:
+                trusted = self._trusted_signing_keys()
+                if trusted and node.public_key.lower() not in trusted:
+                    return "invalid"
+                public_key_der = bytes.fromhex(node.public_key)
+                signature = bytes.fromhex(node.signature)
+                if any(
+                    verify_pkcs11_signature(
+                        public_key_der, node.signature_scheme, payload, signature
+                    )
+                    for payload in payloads
+                ):
+                    # Same circularity as ML-DSA (CLM-095): an unpinned
+                    # signature checked against the record's own key is
+                    # consistent, not attributed.
                     return "valid" if trusted else "unverified"
                 return "invalid"
         except (ValueError, TypeError, InvalidSignature):
@@ -3364,10 +3389,26 @@ class CryptographicAuditLedger:
 
 @dataclass
 class PQCSignatureAnchor:
-    """Shim retained for import compatibility with existing code."""
+    """Verifiable signature anchor for the declared algorithm and public key.
+
+    ``Ed25519`` expects a raw 32-byte public key; ``ML-DSA-65`` (aliases
+    ``ml-dsa-65`` / ``pqc-ml-dsa``) delegates to the real :class:`PQCSigner`
+    verifier and returns ``False`` when the Rust backend is absent. Any other
+    label, including the legacy ``HMAC-SHA256`` default, has no asymmetric
+    public key material and fails closed.
+    """
 
     public_key: bytes
     algorithm: str = "HMAC-SHA256"
 
-    def verify(self, data: bytes, signature: bytes) -> bool:  # noqa: ARG002
-        return False  # Stateless anchor without key material is unverifiable
+    def verify(self, data: bytes, signature: bytes) -> bool:
+        """Return True only when ``signature`` verifies over ``data``."""
+        if self.algorithm == "Ed25519":
+            try:
+                ed25519.Ed25519PublicKey.from_public_bytes(self.public_key).verify(signature, data)
+                return True
+            except (InvalidSignature, ValueError, TypeError):
+                return False
+        if self.algorithm in {"ML-DSA-65", "ml-dsa-65", "pqc-ml-dsa"}:
+            return PQCSigner.verify(data, signature, self.public_key)
+        return False

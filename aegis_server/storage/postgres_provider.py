@@ -34,6 +34,7 @@ Dependencies:
 
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 from typing import Any
@@ -111,8 +112,8 @@ WITH tip AS (
 )
 INSERT INTO audit_nodes
     (node_id, timestamp, request_hash, response_hash,
-     merkle_root, signature, client_id, node_data, prev_hash)
-SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9
+     merkle_root, signature, client_id, tenant_id, node_data, prev_hash)
+SELECT $1, $2, $3, $4, $5, $6, $7, $7, $8, $9
 WHERE (NOT EXISTS (SELECT 1 FROM tip) AND $9 = $10)
    OR ((SELECT node_id FROM tip) = $9)
 ON CONFLICT (node_id) DO NOTHING
@@ -132,9 +133,9 @@ CREATE INDEX IF NOT EXISTS idx_audit_client
 _INSERT_SQL = """
 INSERT INTO audit_nodes
     (node_id, timestamp, request_hash, response_hash,
-     merkle_root, signature, client_id, node_data)
+     merkle_root, signature, client_id, tenant_id, node_data)
 VALUES
-    ($1, $2, $3, $4, $5, $6, $7, $8)
+    ($1, $2, $3, $4, $5, $6, $7, $7, $8)
 ON CONFLICT (node_id) DO NOTHING;
 """
 
@@ -186,6 +187,12 @@ UPDATE audit_nodes
 
 _DDL_ENABLE_RLS = """
 ALTER TABLE audit_nodes ENABLE ROW LEVEL SECURITY;
+"""
+
+# FORCE makes the policies apply to the table owner too; without it a provider
+# connected as the migration/owner role bypasses every RLS policy.
+_DDL_FORCE_RLS = """
+ALTER TABLE audit_nodes FORCE ROW LEVEL SECURITY;
 """
 
 _DDL_RLS_POLICY_SELECT = """
@@ -299,6 +306,7 @@ class PostgreSQLStorageProvider(StorageProvider):
                     await conn.execute(_DDL_TENANT_ID_COLUMN)
                     await conn.execute(_DDL_BACKFILL_TENANT_ID)
                     await conn.execute(_DDL_ENABLE_RLS)
+                    await conn.execute(_DDL_FORCE_RLS)
                     await conn.execute(_DDL_RLS_POLICY_SELECT)
                     await conn.execute(_DDL_RLS_POLICY_INSERT)
                     await conn.execute(_DDL_RLS_POLICY_UPDATE)
@@ -333,6 +341,31 @@ class PostgreSQLStorageProvider(StorageProvider):
     # ------------------------------------------------------------------
     # Write
     # ------------------------------------------------------------------
+
+    @staticmethod
+    async def _reset_tenant_context(conn: Any) -> None:
+        """Clear the session-level tenant GUC before the pooled connection is reused.
+
+        ``set_tenant_context`` uses ``set_config(..., false)`` so the value lives
+        for the session. Without this reset, the next request that borrows the
+        same pooled connection inherits the previous tenant's RLS context. If
+        the reset itself fails, the connection is terminated so it cannot be
+        returned to the pool carrying stale context.
+        """
+        try:
+            await conn.execute("SELECT reset_tenant_context()")
+        except Exception:
+            logger.warning(
+                "PostgreSQLStorageProvider: reset_tenant_context failed; terminating connection"
+            )
+            terminate = getattr(conn, "terminate", None)
+            if callable(terminate):
+                try:
+                    result = terminate()
+                    if inspect.isawaitable(result):
+                        await result
+                except Exception:
+                    pass
 
     @staticmethod
     async def _migrate_prev_hash(conn: Any) -> None:
@@ -388,23 +421,26 @@ class PostgreSQLStorageProvider(StorageProvider):
 
         try:
             async with self._pool.acquire() as conn:  # type: ignore[union-attr]
-                async with conn.transaction():
-                    # P0.4: Set tenant context for RLS
-                    if client_id:
-                        await conn.execute("SELECT set_tenant_context($1)", client_id)
-                    written = await conn.fetchval(
-                        _INSERT_ATOMIC_SQL,
-                        node_id,
-                        timestamp,
-                        request_hash,
-                        response_hash,
-                        merkle_root,
-                        signature,
-                        client_id,
-                        node_data_json,
-                        expected_prev_hash,
-                        GENESIS_PREV_HASH,
-                    )
+                try:
+                    async with conn.transaction():
+                        # P0.4: Set tenant context for RLS
+                        if client_id:
+                            await conn.execute("SELECT set_tenant_context($1)", client_id)
+                        written = await conn.fetchval(
+                            _INSERT_ATOMIC_SQL,
+                            node_id,
+                            timestamp,
+                            request_hash,
+                            response_hash,
+                            merkle_root,
+                            signature,
+                            client_id,
+                            node_data_json,
+                            expected_prev_hash,
+                            GENESIS_PREV_HASH,
+                        )
+                finally:
+                    await self._reset_tenant_context(conn)
         except asyncpg.UniqueViolationError as exc:
             # The prev_hash index fired: another node already links here. Same
             # meaning as a moved tip, caught by the backstop instead of the
@@ -446,20 +482,23 @@ class PostgreSQLStorageProvider(StorageProvider):
 
         try:
             async with self._pool.acquire() as conn:  # type: ignore[union-attr]
-                # P0.4: Set tenant context for RLS
-                if client_id:
-                    await conn.execute("SELECT set_tenant_context($1)", client_id)
-                await conn.execute(
-                    _INSERT_SQL,
-                    node_id,
-                    timestamp,
-                    request_hash,
-                    response_hash,
-                    merkle_root,
-                    signature,
-                    client_id,
-                    node_data_json,
-                )
+                try:
+                    # P0.4: Set tenant context for RLS
+                    if client_id:
+                        await conn.execute("SELECT set_tenant_context($1)", client_id)
+                    await conn.execute(
+                        _INSERT_SQL,
+                        node_id,
+                        timestamp,
+                        request_hash,
+                        response_hash,
+                        merkle_root,
+                        signature,
+                        client_id,
+                        node_data_json,
+                    )
+                finally:
+                    await self._reset_tenant_context(conn)
         except Exception as exc:
             raise RuntimeError(
                 f"PostgreSQLStorageProvider.write_node failed for node_id={node_id!r}: {exc}"
@@ -486,10 +525,13 @@ class PostgreSQLStorageProvider(StorageProvider):
         self._require_pool()
         try:
             async with self._pool.acquire() as conn:  # type: ignore[union-attr]
-                # P0.4: Set tenant context for RLS
-                if tenant_id:
-                    await conn.execute("SELECT set_tenant_context($1)", tenant_id)
-                row = await conn.fetchrow(_LATEST_NODE_SQL)
+                try:
+                    # P0.4: Set tenant context for RLS
+                    if tenant_id:
+                        await conn.execute("SELECT set_tenant_context($1)", tenant_id)
+                    row = await conn.fetchrow(_LATEST_NODE_SQL)
+                finally:
+                    await self._reset_tenant_context(conn)
             if row is None:
                 return None
             raw = dict(row)
@@ -518,10 +560,13 @@ class PostgreSQLStorageProvider(StorageProvider):
 
         try:
             async with self._pool.acquire() as conn:  # type: ignore[union-attr]
-                # P0.4: Set tenant context for RLS
-                if tenant_id:
-                    await conn.execute("SELECT set_tenant_context($1)", tenant_id)
-                row = await conn.fetchrow(_SELECT_BY_ID_SQL, node_hash)
+                try:
+                    # P0.4: Set tenant context for RLS
+                    if tenant_id:
+                        await conn.execute("SELECT set_tenant_context($1)", tenant_id)
+                    row = await conn.fetchrow(_SELECT_BY_ID_SQL, node_hash)
+                finally:
+                    await self._reset_tenant_context(conn)
         except Exception as exc:
             raise RuntimeError(
                 f"PostgreSQLStorageProvider.get_node failed for hash={node_hash!r}: {exc}"
@@ -552,12 +597,15 @@ class PostgreSQLStorageProvider(StorageProvider):
 
         try:
             async with self._pool.acquire() as conn:  # type: ignore[union-attr]
-                # P0.4: Set tenant context for RLS
-                if tenant_id:
-                    await conn.execute("SELECT set_tenant_context($1)", tenant_id)
-                    rows = await conn.fetch(_LIST_TENANT_SQL, tenant_id, clamped, offset)
-                else:
-                    rows = await conn.fetch(_LIST_ALL_SQL, clamped, offset)
+                try:
+                    # P0.4: Set tenant context for RLS
+                    if tenant_id:
+                        await conn.execute("SELECT set_tenant_context($1)", tenant_id)
+                        rows = await conn.fetch(_LIST_TENANT_SQL, tenant_id, clamped, offset)
+                    else:
+                        rows = await conn.fetch(_LIST_ALL_SQL, clamped, offset)
+                finally:
+                    await self._reset_tenant_context(conn)
         except Exception as exc:
             raise RuntimeError(f"PostgreSQLStorageProvider.list_nodes failed: {exc}") from exc
 

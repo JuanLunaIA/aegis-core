@@ -11,6 +11,7 @@ Security properties:
 # SPDX-License-Identifier: Apache-2.0
 from __future__ import annotations
 
+import hashlib
 import hmac
 from collections.abc import Collection
 
@@ -28,16 +29,23 @@ def constant_time_key_in(key: str, valid_keys: Collection[str]) -> bool:
     return _constant_time_in(key, valid_keys)
 
 
+def _token_digest(value: str) -> bytes:
+    """Fixed-width digest so the comparison leaks no token length."""
+    return hashlib.sha256(value.encode("utf-8")).digest()
+
+
 def _constant_time_in(key: str, valid_keys: Collection[str]) -> bool:
     """Return True iff *key* is in *valid_keys* using constant-time comparisons.
 
-    Iterates all keys to prevent early-exit timing attacks.  The overhead is
-    O(N) where N = number of valid keys; acceptable for N < 10_000.
+    Every key is compared over its 32-byte SHA-256 digest and every iteration
+    runs to completion, so neither token length nor the position of a match
+    changes the work performed. The overhead is O(N) where N = number of
+    valid keys; acceptable for N < 10_000.
     """
+    candidate = _token_digest(key)
     result = False
     for valid in valid_keys:
-        match = hmac.compare_digest(key.encode(), valid.encode())
-        result = result or match
+        result |= hmac.compare_digest(candidate, _token_digest(valid))
     return result
 
 
@@ -124,6 +132,11 @@ class AuditKeyAuth:
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Authorization header required",
                 headers={"WWW-Authenticate": "Bearer"},
+            )
+        if not self._keys:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="No audit API keys configured on server; authentication impossible.",
             )
         if not _constant_time_in(credentials.credentials, self._keys):
             raise HTTPException(

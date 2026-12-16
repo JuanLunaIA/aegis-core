@@ -54,6 +54,77 @@ class HSMUnavailableError(RuntimeError):
     """Raised when the HSM backend is not usable (no library, no token, etc.)."""
 
 
+#: Scheme labels produced by :class:`HSMSigningBackend` and verified by
+#: :func:`verify_pkcs11_signature`.
+PKCS11_RSA_SCHEME = "pkcs11-rsa-pss-sha256"
+PKCS11_EC_SCHEME = "pkcs11-ecdsa-sha256"
+PKCS11_SCHEMES: frozenset[str] = frozenset({PKCS11_RSA_SCHEME, PKCS11_EC_SCHEME})
+
+
+def verify_pkcs11_signature(
+    public_key_der: bytes, scheme: str, data: bytes, signature: bytes
+) -> bool:
+    """Verify a PKCS#11 HSM signature against its exported SPKI DER public key.
+
+    Uses ``cryptography`` only — no HSM or PKCS#11 library is required at
+    verify time.
+
+    * ``pkcs11-rsa-pss-sha256`` — RSA-PSS over SHA-256, MGF1-SHA-256, salt=32
+      (matching ``CKM_SHA256_RSA_PKCS_PSS`` as emitted by the backend).
+    * ``pkcs11-ecdsa-sha256`` — ECDSA over SHA-256. PKCS#11 ``CKM_ECDSA``
+      emits the raw ``r || s`` concatenation, whereas ``cryptography`` expects
+      a DER-encoded signature, so the DER form is reconstructed first.
+
+    Returns ``False`` (never raises) on any malformed input, key-load failure,
+    key/scheme mismatch, or signature mismatch.
+    """
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
+    from cryptography.hazmat.primitives.asymmetric import utils as asym_utils
+    from cryptography.hazmat.primitives.serialization import load_der_public_key
+
+    try:
+        public_key = load_der_public_key(public_key_der)
+    except Exception:
+        logger.warning("hsm: could not load public key for %s", scheme)
+        return False
+
+    try:
+        if scheme == PKCS11_RSA_SCHEME:
+            if not isinstance(public_key, rsa.RSAPublicKey):
+                logger.warning("hsm: RSA scheme requires an RSA public key")
+                return False
+            public_key.verify(
+                signature,
+                data,
+                padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=32),
+                hashes.SHA256(),
+            )
+            return True
+        if scheme == PKCS11_EC_SCHEME:
+            if len(signature) == 0 or len(signature) % 2 != 0:
+                logger.warning("hsm: malformed raw ECDSA signature (length %d)", len(signature))
+                return False
+            half = len(signature) // 2
+            r = int.from_bytes(signature[:half], "big")
+            s = int.from_bytes(signature[half:], "big")
+            der_sig = asym_utils.encode_dss_signature(r, s)
+            if not isinstance(public_key, ec.EllipticCurvePublicKey):
+                logger.warning("hsm: EC scheme requires an EC public key")
+                return False
+            public_key.verify(der_sig, data, ec.ECDSA(hashes.SHA256()))
+            return True
+    except InvalidSignature:
+        return False
+    except Exception as exc:
+        logger.warning("hsm: asymmetric verify error (%s): %s", scheme, exc)
+        return False
+
+    logger.warning("hsm: unsupported asymmetric scheme %r", scheme)
+    return False
+
+
 class HSMSigningBackend:
     """Thread-safe PKCS#11 signing backend.
 
@@ -95,6 +166,8 @@ class HSMSigningBackend:
         self._session: Any = None
         self._available = False
         self._scheme: str = ""
+        self._cached_private_key: Any = None
+        self._cached_public_key_hex: str = ""
 
         self._try_initialize()
 
@@ -103,7 +176,13 @@ class HSMSigningBackend:
 
         Imports pkcs11 locally so that test code can inject a mock via
         sys.modules without being blocked by the module-level ImportError guard.
+        Re-initialisation (including a session refresh after a failed sign)
+        clears cached key objects and the public key/scheme so stale material
+        from an ejected token is never reused.
         """
+        self._cached_private_key = None
+        self._cached_public_key_hex = ""
+        self._scheme = ""
         if self._session is not None:
             try:
                 self._session.close()
@@ -243,26 +322,29 @@ class HSMSigningBackend:
 
         session = self._session
 
-        # Find private key by label
-        try:
-            priv_keys = list(
-                session.get_objects(
-                    {
-                        _pkcs11.Attribute.CLASS: _pkcs11.ObjectClass.PRIVATE_KEY,
-                        _pkcs11.Attribute.LABEL: self._key_label,
-                    }
+        # Cache the resolved private-key object for the life of the session;
+        # _try_initialize clears it on session refresh/close.
+        priv_key = self._cached_private_key
+        if priv_key is None:
+            try:
+                priv_keys = list(
+                    session.get_objects(
+                        {
+                            _pkcs11.Attribute.CLASS: _pkcs11.ObjectClass.PRIVATE_KEY,
+                            _pkcs11.Attribute.LABEL: self._key_label,
+                        }
+                    )
                 )
-            )
-        except Exception as exc:
-            raise HSMUnavailableError(f"HSM key search failed ({type(exc).__name__})") from exc
+            except Exception as exc:
+                raise HSMUnavailableError(f"HSM key search failed ({type(exc).__name__})") from exc
 
-        if len(priv_keys) != 1:
-            raise HSMUnavailableError(
-                f"Expected exactly one private key with label {self._key_label!r}; "
-                f"found {len(priv_keys)}"
-            )
-
-        priv_key = priv_keys[0]
+            if len(priv_keys) != 1:
+                raise HSMUnavailableError(
+                    f"Expected exactly one private key with label {self._key_label!r}; "
+                    f"found {len(priv_keys)}"
+                )
+            priv_key = priv_keys[0]
+            self._cached_private_key = priv_key
         key_type = priv_key[_pkcs11.Attribute.KEY_TYPE]
 
         if key_type == _pkcs11.KeyType.RSA:
@@ -282,9 +364,10 @@ class HSMSigningBackend:
         # ``pkcs11.mechanisms.RSA_PKCS_PSS_PARAMS``, which exists only in the unit-test
         # mock, so RSA signing failed on every real token.
         params = (_pkcs11.Mechanism.SHA256, _pkcs11.MGF.SHA256, 32)
-        pub_hex = self._export_rsa_public_key(session, _pkcs11)
+        pub_hex = self._cached_public_key_hex or self._export_rsa_public_key(session, _pkcs11)
         if not pub_hex:
             raise HSMUnavailableError("RSA public key is missing or ambiguous")
+        self._cached_public_key_hex = pub_hex
         sig_bytes: bytes = priv_key.sign(data, mechanism=mechanism, mechanism_param=params)
         return sig_bytes, pub_hex, "pkcs11-rsa-pss-sha256"
 
@@ -292,9 +375,10 @@ class HSMSigningBackend:
         self, session: Any, priv_key: Any, data: bytes, _pkcs11: Any
     ) -> tuple[bytes, str, str]:
         """ECDSA with SHA-256 (CKM_ECDSA_SHA256)."""
-        pub_hex = self._export_ec_public_key(session, _pkcs11)
+        pub_hex = self._cached_public_key_hex or self._export_ec_public_key(session, _pkcs11)
         if not pub_hex:
             raise HSMUnavailableError("EC public key is missing or ambiguous")
+        self._cached_public_key_hex = pub_hex
         try:
             sig_bytes: bytes = priv_key.sign(data, mechanism=_pkcs11.Mechanism.ECDSA_SHA256)
         except _pkcs11.exceptions.MechanismInvalid:
@@ -372,6 +456,9 @@ class HSMSigningBackend:
                 logger.warning("HSM session close failed")
             self._session = None
             self._available = False
+            self._cached_private_key = None
+            self._cached_public_key_hex = ""
+            self._scheme = ""
             logger.debug("HSM session closed")
 
 

@@ -1101,3 +1101,45 @@ async def test_run_forensic_analytics_entropy_exception():
         )
 
     storage.write_node_atomic.assert_called_once()
+
+
+def test_proxy_auth_without_configured_keys_returns_503():
+    """Development mode with no API keys must not accept any bearer token."""
+    s = _make_settings(
+        auth_disabled=False,
+        api_keys="",
+        security_enforcement_mode="development",
+    )
+    with ExitStack() as stack:
+        stack.enter_context(patch("aegis_server.main.get_settings", return_value=s))
+        stack.enter_context(patch("aegis_server.main.get_provider", return_value=_make_storage()))
+        stack.enter_context(patch("aegis_server.main.get_signer", return_value=_make_signer()))
+        app = create_app(settings=s)
+        with TestClient(app) as client:
+            r = client.post(
+                "/v1/enterprise/proxy/chat/completions",
+                json={"model": "gpt-4", "messages": []},
+                headers={"Authorization": "Bearer any-key"},
+            )
+    assert r.status_code == 503
+
+
+def test_audit_auth_without_configured_keys_returns_503():
+    """No audit keys configured must fail closed with 503."""
+    s = _make_settings(
+        auth_disabled=False,
+        api_keys="",
+        audit_api_keys="",
+        security_enforcement_mode="development",
+    )
+    with ExitStack() as stack:
+        stack.enter_context(patch("aegis_server.main.get_settings", return_value=s))
+        stack.enter_context(patch("aegis_server.main.get_provider", return_value=_make_storage()))
+        stack.enter_context(patch("aegis_server.main.get_signer", return_value=_make_signer()))
+        app = create_app(settings=s)
+        with TestClient(app) as client:
+            r = client.get(
+                "/v1/enterprise/audit/integrity",
+                headers={"Authorization": "Bearer any-key"},
+            )
+    assert r.status_code == 503

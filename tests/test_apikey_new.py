@@ -109,3 +109,34 @@ def test_build_audit_auth_no_settings_uses_get_settings():
     with patch("aegis.auth.apikey.get_settings", return_value=settings):
         result = build_audit_auth()
     assert isinstance(result, AuditKeyAuth)
+
+
+def test_audit_call_no_keys_configured_returns_503():
+    """No audit keys configured must fail closed with 503, not 401/allow."""
+    settings = _settings(api_keys="", audit_api_keys="", auth_disabled=False)
+    auth = AuditKeyAuth(settings)
+    creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials="any-key")
+
+    with pytest.raises(HTTPException) as exc_info:
+        auth(creds)
+
+    assert exc_info.value.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+
+
+def test_proxy_call_no_keys_configured_returns_503():
+    settings = _settings(api_keys="", audit_api_keys="", auth_disabled=False)
+    auth = ProxyKeyAuth(settings)
+    creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials="any-key")
+
+    with pytest.raises(HTTPException) as exc_info:
+        auth(creds)
+
+    assert exc_info.value.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+
+
+def test_constant_time_key_in_matches_and_rejects():
+    from aegis.auth.apikey import constant_time_key_in
+
+    assert constant_time_key_in("valid-key", {"valid-key", "other-key"}) is True
+    assert constant_time_key_in("wrong-key", {"valid-key", "other-key"}) is False
+    assert constant_time_key_in("", set()) is False

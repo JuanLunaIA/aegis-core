@@ -52,6 +52,11 @@ def _strict(mapping: dict[str, dict[str, object]]) -> AegisSettings:
         api_key_principals_json=json.dumps(mapping),
         rate_limit_backend="redis",
         require_durable_evidence=True,
+        tsa_url="https://tsa.example/v1",
+        tsa_ca_file="/etc/ssl/certs/ca-certificates.crt",
+        s3_archive_enabled=True,
+        s3_archive_bucket="evidence-bucket",
+        max_wal_bytes=1_048_576,
     )
 
 

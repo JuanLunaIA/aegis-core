@@ -51,7 +51,10 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Protocol
+from typing import Any, Protocol
+
+from aegis.core.report_signing import sign_report as _sign_report_attachment
+from aegis.core.report_signing import verify_report_signatures as _verify_report_signatures
 
 logger = logging.getLogger(__name__)
 
@@ -145,9 +148,10 @@ class ArchivalBundle:
     hash_manifest: dict[str, str] = field(default_factory=dict)
     signature_manifest: dict[str, str] = field(default_factory=dict)
     migration_log: list[dict[str, str]] = field(default_factory=list)
+    asymmetric_signatures: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, object]:
-        return {
+        payload: dict[str, object] = {
             "format_version": self.format_version,
             "bundle_id": self.bundle_id,
             "created_at": self.created_at,
@@ -156,6 +160,9 @@ class ArchivalBundle:
             "signature_manifest": dict(self.signature_manifest),
             "migration_log": list(self.migration_log),
         }
+        if self.asymmetric_signatures is not None:
+            payload["asymmetric_signatures"] = self.asymmetric_signatures
+        return payload
 
 
 @dataclass
@@ -246,10 +253,25 @@ class ArchivalBundleManager:
         signing_key: str | None = None,
         hash_algos: list[str] | None = None,
         sig_algo: str | None = None,
+        *,
+        ed25519_private_key: bytes | None = None,
+        pqc_signer: Any | None = None,
+        ed25519_public_key: bytes | None = None,
+        pqc_public_key: bytes | None = None,
+        rfc3161_token: bytes | None = None,
+        rfc3161_subject_sha256: str | None = None,
+        rfc3161_tsa_url: str = "",
     ) -> None:
         if signing_key is None:
             signing_key = os.environ.get("AEGIS_SIGNING_KEY", "")
         self._signing_key = signing_key
+        self._ed25519_private_key = ed25519_private_key
+        self._pqc_signer = pqc_signer
+        self._ed25519_public_key = ed25519_public_key
+        self._pqc_public_key = pqc_public_key
+        self._rfc3161_token = rfc3161_token
+        self._rfc3161_subject_sha256 = rfc3161_subject_sha256
+        self._rfc3161_tsa_url = rfc3161_tsa_url
 
         self._hash_algos: list[str] = list(hash_algos) if hash_algos else list(_DEFAULT_HASH_ALGOS)
         for algo in self._hash_algos:
@@ -303,6 +325,20 @@ class ArchivalBundleManager:
             sig_manifest[self._sig_algo] = _compute_sig(self._sig_algo, self._signing_key, raw)
         else:
             logger.warning("archival_bundle: no signing key — bundle sealed without signature")
+        asymmetric = None
+        if (
+            self._ed25519_private_key is not None
+            or self._pqc_signer is not None
+            or self._rfc3161_token is not None
+        ):
+            asymmetric = _sign_report_attachment(
+                raw,
+                ed25519_private_key=self._ed25519_private_key,
+                pqc_signer=self._pqc_signer,
+                rfc3161_token=self._rfc3161_token,
+                rfc3161_subject_sha256=self._rfc3161_subject_sha256,
+                rfc3161_tsa_url=self._rfc3161_tsa_url,
+            )
 
         migration_log: list[dict[str, str]] = [
             MigrationEvent(
@@ -326,6 +362,7 @@ class ArchivalBundleManager:
             hash_manifest=hash_manifest,
             signature_manifest=sig_manifest,
             migration_log=migration_log,
+            asymmetric_signatures=asymmetric,
         )
 
     def add_hash(self, bundle: ArchivalBundle, algo: str, operator: str = "") -> ArchivalBundle:
@@ -375,6 +412,7 @@ class ArchivalBundleManager:
             hash_manifest=new_hash_manifest,
             signature_manifest=dict(bundle.signature_manifest),
             migration_log=list(bundle.migration_log) + [event],
+            asymmetric_signatures=bundle.asymmetric_signatures,
         )
 
     def add_signature(
@@ -429,6 +467,7 @@ class ArchivalBundleManager:
             hash_manifest=dict(bundle.hash_manifest),
             signature_manifest=new_sig_manifest,
             migration_log=list(bundle.migration_log) + [event],
+            asymmetric_signatures=bundle.asymmetric_signatures,
         )
 
     def verify(self, bundle: ArchivalBundle) -> ArchivalBundleVerifyResult:
@@ -468,6 +507,21 @@ class ArchivalBundleManager:
             sig_results[algo] = ok
             if not ok:
                 failed.append(algo)
+
+        if bundle.asymmetric_signatures is not None:
+            ed_pin = (
+                self._ed25519_public_key.hex() if self._ed25519_public_key is not None else None
+            )
+            pqc_pin = self._pqc_public_key.hex() if self._pqc_public_key is not None else None
+            ok = _verify_report_signatures(
+                raw,
+                bundle.asymmetric_signatures,
+                trusted_ed25519_hex=ed_pin,
+                trusted_pqc_hex=pqc_pin,
+            )
+            sig_results["asymmetric"] = ok
+            if not ok:
+                failed.append("asymmetric")
 
         valid = not failed
         reason = "" if valid else f"Failed algorithms: {failed}"
@@ -518,6 +572,7 @@ class ArchivalBundleManager:
             hash_manifest=d.get("hash_manifest", {}),
             signature_manifest=d.get("signature_manifest", {}),
             migration_log=d.get("migration_log", []),
+            asymmetric_signatures=d.get("asymmetric_signatures"),
         )
 
     @property

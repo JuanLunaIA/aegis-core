@@ -57,6 +57,12 @@ def _strict(**kwargs: object) -> AegisSettings:
         "rate_limit_backend": "redis",
         "signing_key": "s" * 32,
         "auth_identity_hmac_key": HMAC_KEY,
+        "tsa_url": "https://tsa.example/v1",
+        "tsa_ca_file": "/etc/ssl/certs/ca-certificates.crt",
+        "s3_archive_enabled": True,
+        "s3_archive_bucket": "evidence-bucket",
+        "s3_archive_lock_mode": "COMPLIANCE",
+        "max_wal_bytes": 1_048_576,
     }
     defaults.update(kwargs)
     return AegisSettings(**defaults)  # type: ignore[arg-type]
@@ -255,6 +261,36 @@ class TestStrictRuntimeInvariants:
         settings = _strict()
         object.__setattr__(settings, "api_key_principals_json", None)
         with pytest.raises(ValueError, match="explicit principal mapping per key"):
+            settings.validate_runtime_invariants()
+
+    def test_strict_requires_tsa_anchoring(self) -> None:
+        settings = _strict()
+        object.__setattr__(settings, "tsa_url", "")
+        with pytest.raises(ValueError, match="RFC 3161 timestamp anchoring"):
+            settings.validate_runtime_invariants()
+
+    def test_strict_requires_tsa_ca_file(self) -> None:
+        settings = _strict()
+        object.__setattr__(settings, "tsa_ca_file", None)
+        with pytest.raises(ValueError, match="tsa_ca_file"):
+            settings.validate_runtime_invariants()
+
+    def test_strict_requires_worm_archive(self) -> None:
+        settings = _strict()
+        object.__setattr__(settings, "s3_archive_enabled", False)
+        with pytest.raises(ValueError, match="WORM archival"):
+            settings.validate_runtime_invariants()
+
+    def test_strict_requires_compliance_lock_mode(self) -> None:
+        settings = _strict()
+        object.__setattr__(settings, "s3_archive_lock_mode", "GOVERNANCE")
+        with pytest.raises(ValueError, match="COMPLIANCE"):
+            settings.validate_runtime_invariants()
+
+    def test_strict_requires_wal_rotation_for_worm(self) -> None:
+        settings = _strict()
+        object.__setattr__(settings, "max_wal_bytes", 0)
+        with pytest.raises(ValueError, match="max_wal_bytes"):
             settings.validate_runtime_invariants()
 
 

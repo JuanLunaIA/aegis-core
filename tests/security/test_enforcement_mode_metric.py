@@ -45,6 +45,32 @@ def _dev_settings(tmp_path, name: str) -> AegisSettings:
     )
 
 
+def _write_strict_ca(tmp_path, name: str) -> object:
+    from datetime import UTC, datetime, timedelta
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    subject = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Strict Metrics TSA Root")])
+    now = datetime.now(UTC)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(subject)
+        .issuer_name(subject)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=365))
+        .sign(key, hashes.SHA256())
+    )
+    path = tmp_path / f"{name}-tsa-ca.pem"
+    path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    return path
+
+
 def _strict_settings(tmp_path, name: str) -> AegisSettings:
     return AegisSettings(
         security_enforcement_mode="strict",
@@ -52,6 +78,13 @@ def _strict_settings(tmp_path, name: str) -> AegisSettings:
         backend_api_key="k",
         signing_key=_SIGNING_KEY,
         auth_identity_hmac_key=_HMAC_KEY,
+        tsa_url="https://tsa.invalid/tsr",
+        tsa_ca_file=_write_strict_ca(tmp_path, name),
+        s3_archive_enabled=True,
+        s3_archive_bucket="evidence-bucket",
+        max_wal_bytes=1_048_576,
+        s3_archive_spool_dir=tmp_path / f"{name}-spool",
+        s3_archive_journal_path=tmp_path / f"{name}-archive.sqlite3",
     )
 
 

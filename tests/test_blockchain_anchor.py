@@ -173,3 +173,43 @@ class TestAnchorManager:
         # No fake explorer URL / tx hash when anchoring is unavailable.
         assert proof.verification_url == ""
         assert "explorer" not in proof.provider.lower()
+
+
+async def test_rfc3161_verify_uses_constant_time_root_comparison(monkeypatch):
+    from aegis.core import blockchain_anchor
+
+    ts = MagicMock()
+    ts.verify.return_value = SimpleNamespace(valid=True, pki_status=0, error="")
+    backend = RFC3161AnchorBackend(timestamper=ts)
+    receipt = AnchorReceipt(
+        backend="rfc3161",
+        root_hash="a" * 64,
+        anchor_ref="ref",
+        timestamp=1.0,
+        metadata={"merkle_root": "a" * 64},
+    )
+    calls: list[tuple[str, str]] = []
+    real_compare = blockchain_anchor.secrets.compare_digest
+
+    def _spy(left: str, right: str) -> bool:
+        calls.append((left, right))
+        return real_compare(left, right)
+
+    monkeypatch.setattr(blockchain_anchor.secrets, "compare_digest", _spy)
+    assert await backend.verify(receipt, "a" * 64) is True
+    assert calls == [("a" * 64, "a" * 64)]
+
+
+async def test_rfc3161_verify_rejects_non_string_root_metadata():
+    ts = MagicMock()
+    ts.verify.return_value = SimpleNamespace(valid=True, pki_status=0, error="")
+    backend = RFC3161AnchorBackend(timestamper=ts)
+    receipt = AnchorReceipt(
+        backend="rfc3161",
+        root_hash="a" * 64,
+        anchor_ref="ref",
+        timestamp=1.0,
+        metadata={"merkle_root": 123},
+    )
+    assert await backend.verify(receipt, "123") is False
+    ts.verify.assert_not_called()

@@ -279,13 +279,68 @@ class TestBackend:
         HardwareTokenManager._is_tpm_available()  # must not raise
 
     def test_tpm2_requires_both_device_and_tools(self) -> None:
-        # Device present but tpm2-tools absent → not usable → SOFTWARE.
+        # A TPM2 request with no usable TPM must fail closed, never downgrade
+        # silently to the software HMAC backend.
         with (
             patch.object(HardwareTokenManager, "_is_tpm_available", return_value=True),
             patch.object(HardwareTokenManager, "_tpm2_tools_available", return_value=False),
+            pytest.raises(HardwareTokenError, match="refusing to downgrade"),
         ):
-            m = HardwareTokenManager(signing_key=_TEST_KEY, backend=TokenBackend.TPM2)
-        assert m.backend is TokenBackend.SOFTWARE
+            HardwareTokenManager(signing_key=_TEST_KEY, backend=TokenBackend.TPM2)
+
+    def test_auto_does_not_silently_downgrade_to_software(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("AEGIS_TOKEN_ALLOW_SOFTWARE_FALLBACK", raising=False)
+        with (
+            patch.object(HardwareTokenManager, "_tpm2_usable", return_value=False),
+            pytest.raises(HardwareTokenError, match="fallback was not explicitly allowed"),
+        ):
+            HardwareTokenManager(signing_key=_TEST_KEY)
+
+    def test_auto_software_requires_explicit_env_opt_in(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("AEGIS_TOKEN_ALLOW_SOFTWARE_FALLBACK", "1")
+        with patch.object(HardwareTokenManager, "_tpm2_usable", return_value=False):
+            mgr = HardwareTokenManager(signing_key=_TEST_KEY)
+        assert mgr.backend is TokenBackend.SOFTWARE
+
+    def test_explicit_software_backend_needs_no_opt_in(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.delenv("AEGIS_TOKEN_ALLOW_SOFTWARE_FALLBACK", raising=False)
+        mgr = HardwareTokenManager(signing_key=_TEST_KEY, backend=TokenBackend.SOFTWARE)
+        assert mgr.backend is TokenBackend.SOFTWARE
+
+    def test_from_env_tpm2_unavailable_fails_closed(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("AEGIS_SIGNING_KEY", _TEST_KEY_HEX)
+        monkeypatch.setenv("AEGIS_TOKEN_BACKEND", "tpm2")
+        with (
+            patch.object(HardwareTokenManager, "_tpm2_usable", return_value=False),
+            pytest.raises(HardwareTokenError, match="refusing to downgrade"),
+        ):
+            HardwareTokenManager.from_env()
+
+    def test_from_env_auto_unavailable_fails_closed_without_opt_in(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("AEGIS_SIGNING_KEY", _TEST_KEY_HEX)
+        monkeypatch.setenv("AEGIS_TOKEN_BACKEND", "auto")
+        monkeypatch.delenv("AEGIS_TOKEN_ALLOW_SOFTWARE_FALLBACK", raising=False)
+        with (
+            patch.object(HardwareTokenManager, "_tpm2_usable", return_value=False),
+            pytest.raises(HardwareTokenError, match="fallback was not explicitly allowed"),
+        ):
+            HardwareTokenManager.from_env()
+
+    def test_from_env_auto_software_with_opt_in(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setenv("AEGIS_SIGNING_KEY", _TEST_KEY_HEX)
+        monkeypatch.setenv("AEGIS_TOKEN_BACKEND", "auto")
+        monkeypatch.setenv("AEGIS_TOKEN_ALLOW_SOFTWARE_FALLBACK", "true")
+        with patch.object(HardwareTokenManager, "_tpm2_usable", return_value=False):
+            mgr = HardwareTokenManager.from_env()
+        assert mgr.backend is TokenBackend.SOFTWARE
 
 
 # ── TPM2 PCR-bound backend ────────────────────────────────────────────────────

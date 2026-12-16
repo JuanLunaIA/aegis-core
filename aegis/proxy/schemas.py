@@ -184,6 +184,20 @@ class ForensicExportRequest(BaseModel):
     operator: str = Field(min_length=1, max_length=200)
     acquisition_reason: str = Field(min_length=1, max_length=500)
     tenant_id: str | None = Field(default=None, min_length=1, max_length=200)
+    time_synchronization_method: str = Field(
+        default="not-specified (operator must confirm host NTP/NTS or RTS 25 configuration)",
+        min_length=1,
+        max_length=200,
+    )
+
+
+class AIMSReportRequest(BaseModel):
+    start_time: datetime
+    end_time: datetime
+    operator: str = Field(min_length=1, max_length=200)
+    tenant_id: str | None = Field(default=None, min_length=1, max_length=200)
+    policy_waf_changes: list[dict[str, Any]] | None = None
+    access_logs: list[dict[str, Any]] | None = None
 
 
 class AuditSessionOut(BaseModel):

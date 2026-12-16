@@ -26,16 +26,16 @@ Scope definitions
 Configuration
 -------------
 Set ``AEGIS_API_KEY_SCOPES`` to a semicolon-separated list of ``key:scope1,scope2``
-pairs.  Keys not listed here inherit the full default scope set::
+pairs. Scopes are fail-closed: a key that appears in ``AEGIS_API_KEYS`` but is
+not explicitly assigned scopes receives none (empty scope set) and is denied by
+every ``require_scope`` check. Assign every key its minimum necessary scopes::
 
     AEGIS_API_KEY_SCOPES="read-only-key:audit:read;export-key:audit:read,audit:export"
-
-Keys that appear in ``AEGIS_API_KEYS`` but not in ``AEGIS_API_KEY_SCOPES`` receive
-all scopes (backward-compatible with deployments that haven't configured scopes).
 """
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 
 # ── Predefined scope constants ────────────────────────────────────────────────
@@ -72,7 +72,7 @@ def parse_scope_config(scope_config: str) -> dict[str, frozenset[str]]:
     Format: ``key1:scope1,scope2;key2:scope3``
 
     Unknown scope strings are accepted without error (future-proofing).
-    An empty ``scope_config`` returns an empty dict (all keys inherit ALL_SCOPES).
+    An empty ``scope_config`` returns an empty dict (no key is granted scopes).
 
     Parameters
     ----------
@@ -115,7 +115,7 @@ class ScopedKeyRegistry:
         Frozenset of API key strings (as configured via ``AEGIS_API_KEYS``).
     scope_map:
         Per-key scope restrictions parsed from ``AEGIS_API_KEY_SCOPES``.
-        Keys not present in this map inherit :data:`ALL_SCOPES`.
+        Keys not present in this map receive no scopes (fail closed).
     """
 
     def __init__(
@@ -137,7 +137,8 @@ class ScopedKeyRegistry:
         Returns
         -------
         frozenset[str]
-            The scopes granted to this key.
+            The scopes granted to this key; empty when the key has no explicit
+            scope assignment (fail closed, never an implicit ``ALL_SCOPES``).
 
         Raises
         ------
@@ -146,7 +147,7 @@ class ScopedKeyRegistry:
         """
         if not self._constant_time_in(key):
             raise KeyError("Invalid API key")
-        return self._scope_map.get(key, ALL_SCOPES)
+        return self._scope_map.get(key, frozenset())
 
     def require_scope(self, key: str, required_scope: str) -> frozenset[str]:
         """Validate *key* and assert it holds *required_scope*.
@@ -176,11 +177,11 @@ class ScopedKeyRegistry:
         return scopes
 
     def _constant_time_in(self, key: str) -> bool:
-        """Timing-safe key membership check."""
+        """Timing-safe key membership check over fixed-width digests."""
+        candidate = hashlib.sha256(key.encode("utf-8")).digest()
         result = False
         for valid in self._keys:
-            match = hmac.compare_digest(key.encode(), valid.encode())
-            result = result or match
+            result |= hmac.compare_digest(candidate, hashlib.sha256(valid.encode("utf-8")).digest())
         return result
 
     @classmethod

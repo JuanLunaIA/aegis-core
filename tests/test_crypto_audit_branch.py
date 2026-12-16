@@ -318,15 +318,50 @@ def test_load_from_wal_corrupt_line_stops_reconstruction(tmp_path):
 # ── PQCSignatureAnchor.verify() (line ~597) ───────────────────────────────────
 
 
-def test_pqc_anchor_verify_always_false():
-    """
-    Arrange: PQCSignatureAnchor with dummy public key.
-    Act:     call verify().
-    Assert:  always returns False (stateless anchor, no key material).
-    """
+def test_pqc_anchor_unknown_algorithm_is_false():
+    """An algorithm with no verifiable key material stays fail-closed."""
     anchor = PQCSignatureAnchor(public_key=b"dummy")
     result = anchor.verify(data=b"hello", signature=b"sig")
     assert result is False
+
+
+def test_pqc_anchor_verifies_real_ed25519_signature():
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import ed25519
+
+    private = ed25519.Ed25519PrivateKey.generate()
+    public_raw = private.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    data = b"anchored evidence"
+    signature = private.sign(data)
+    anchor = PQCSignatureAnchor(public_key=public_raw, algorithm="Ed25519")
+
+    assert anchor.verify(data, signature) is True
+    assert anchor.verify(b"other data", signature) is False
+    tampered = bytes([signature[0] ^ 0xFF]) + signature[1:]
+    assert anchor.verify(data, tampered) is False
+    assert (
+        PQCSignatureAnchor(public_key=b"short", algorithm="Ed25519").verify(data, signature)
+        is False
+    )
+
+
+def test_pqc_anchor_delegates_mldsa_to_verified_signer(monkeypatch):
+    from aegis.core import crypto_audit
+
+    calls: list[tuple[bytes, bytes, bytes]] = []
+
+    def _verify(message, signature, public_key):
+        calls.append((message, signature, public_key))
+        return signature == b"good-signature"
+
+    monkeypatch.setattr(crypto_audit.PQCSigner, "verify", staticmethod(_verify))
+    anchor = PQCSignatureAnchor(public_key=b"pub", algorithm="ML-DSA-65")
+
+    assert anchor.verify(b"msg", b"good-signature") is True
+    assert anchor.verify(b"msg", b"bad-signature") is False
+    assert calls == [(b"msg", b"good-signature", b"pub"), (b"msg", b"bad-signature", b"pub")]
 
 
 # ── verify_integrity() — tamper detection branch ──────────────────────────────

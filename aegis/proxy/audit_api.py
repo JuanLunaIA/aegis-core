@@ -16,9 +16,12 @@ from datetime import UTC
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi.responses import JSONResponse
 
 from aegis.auth.principal import Principal, Role
 from aegis.auth.scopes import SCOPE_AUDIT_EXPORT, SCOPE_AUDIT_READ
+from aegis.core.ai_act_evidence import build_aims_report, build_article12_export
+from aegis.core.court_ready_bundle import CourtReadyBundleError, build_court_ready_bundle
 from aegis.core.forensic_bundle import (
     ForensicBundleError,
     build_forensic_bundle,
@@ -29,6 +32,7 @@ from aegis.core.forensic_bundle import (
 )
 from aegis.proxy.dependencies import principal_tenant
 from aegis.proxy.schemas import (
+    AIMSReportRequest,
     AuditNodeOut,
     ForensicExportRequest,
     IntegrityReport,
@@ -386,6 +390,158 @@ def build_audit_router(
                 "Content-Disposition": f'attachment; filename="aegis-forensic-{stamp}.zip"',
                 "X-Content-Type-Options": "nosniff",
                 "X-Aegis-Bundle-Signed": "true" if bundle_signing_key is not None else "false",
+            },
+        )
+
+    @router.post("/forensics/court-ready")
+    async def export_court_ready_bundle(
+        payload: ForensicExportRequest,
+        auth: object = Depends(read_dependency),
+    ) -> Response:
+        """Export a court-ready bundle with MMR v2 proofs and technical certificate."""
+        principal = _require(auth, SCOPE_AUDIT_EXPORT)
+        if require_signed_bundle and bundle_signing_key is None:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=(
+                    "Court-ready export is disabled: strict mode signs every bundle and "
+                    "AEGIS_FORENSIC_BUNDLE_SIGNING_KEY is not configured."
+                ),
+            )
+        effective_tenant = principal_tenant(principal, payload.tenant_id)
+        start = payload.start_time
+        end = payload.end_time
+        if start.tzinfo is None or end.tzinfo is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="start_time and end_time must include UTC offsets.",
+            )
+        start_utc = start.astimezone(UTC)
+        end_utc = end.astimezone(UTC)
+        if start_utc >= end_utc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="start_time must precede end_time.",
+            )
+        selected = [
+            node
+            for node in ledger.chain_snapshot()
+            if start_utc.timestamp() <= node.timestamp <= end_utc.timestamp()
+            and _visible(node, principal)
+            and (effective_tenant is None or node.tenant_id == effective_tenant)
+        ]
+        try:
+            archive = await asyncio.to_thread(
+                build_court_ready_bundle,
+                selected,
+                operator=payload.operator,
+                acquisition_reason=payload.acquisition_reason,
+                time_synchronization_method=payload.time_synchronization_method,
+                manifest_signing_key=bundle_signing_key,
+                scope_start=start_utc,
+                scope_end=end_utc,
+            )
+        except CourtReadyBundleError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(exc),
+            ) from exc
+        stamp = end_utc.strftime("%Y%m%dT%H%M%SZ")
+        return Response(
+            content=archive,
+            media_type="application/zip",
+            headers={
+                "Cache-Control": "no-store",
+                "Content-Disposition": f'attachment; filename="aegis-court-ready-{stamp}.zip"',
+                "X-Content-Type-Options": "nosniff",
+                "X-Aegis-Bundle-Signed": "true" if bundle_signing_key is not None else "false",
+                "X-Aegis-Court-Ready": "true",
+            },
+        )
+
+    @router.post("/forensics/article12")
+    async def export_article12_events(
+        payload: ForensicExportRequest,
+        auth: object = Depends(read_dependency),
+    ) -> list[dict[str, Any]]:
+        """Export EU AI Act Article 12 event projections for a bounded window."""
+        principal = _require(auth, SCOPE_AUDIT_EXPORT)
+        effective_tenant = principal_tenant(principal, payload.tenant_id)
+        start = payload.start_time
+        end = payload.end_time
+        if start.tzinfo is None or end.tzinfo is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="start_time and end_time must include UTC offsets.",
+            )
+        start_utc = start.astimezone(UTC)
+        end_utc = end.astimezone(UTC)
+        if start_utc >= end_utc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="start_time must precede end_time.",
+            )
+        visible = [node for node in ledger.chain_snapshot() if _visible(node, principal)]
+        return await asyncio.to_thread(
+            build_article12_export,
+            visible,
+            tenant_id=effective_tenant,
+            start_time=start_utc,
+            end_time=end_utc,
+        )
+
+    @router.post("/reports/aims")
+    async def export_aims_report(
+        payload: AIMSReportRequest,
+        auth: object = Depends(read_dependency),
+    ) -> JSONResponse:
+        """Export a signed ISO/IEC 42001 AIMS evidence report for a period."""
+        principal = _require(auth, SCOPE_AUDIT_EXPORT)
+        if require_signed_bundle and bundle_signing_key is None:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=(
+                    "AIMS report export is disabled: strict mode signs every report and "
+                    "AEGIS_FORENSIC_BUNDLE_SIGNING_KEY is not configured."
+                ),
+            )
+        effective_tenant = principal_tenant(principal, payload.tenant_id)
+        start = payload.start_time
+        end = payload.end_time
+        if start.tzinfo is None or end.tzinfo is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="start_time and end_time must include UTC offsets.",
+            )
+        start_utc = start.astimezone(UTC)
+        end_utc = end.astimezone(UTC)
+        if start_utc >= end_utc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="start_time must precede end_time.",
+            )
+        try:
+            report = await asyncio.to_thread(
+                build_aims_report,
+                ledger,
+                period_start=start_utc,
+                period_end=end_utc,
+                operator=payload.operator,
+                tenant_id=effective_tenant,
+                policy_changes=payload.policy_waf_changes,
+                access_logs=payload.access_logs,
+                signing_key=bundle_signing_key,
+            )
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+            ) from exc
+        return JSONResponse(
+            content=report,
+            headers={
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+                "X-Aegis-Report-Signed": "true" if bundle_signing_key is not None else "false",
             },
         )
 

@@ -1311,6 +1311,22 @@ class AegisSettings(BaseSettings):
             raise ValueError("mtls_required=True requires ssl_ca_certs")
         if len(self.auth_identity_hmac_key.encode("utf-8")) < 32:
             raise ValueError("strict runtime requires auth_identity_hmac_key of at least 32 bytes")
+        if not self.tsa_url or self.tsa_ca_file is None:
+            raise ValueError(
+                "strict runtime requires tsa_url and tsa_ca_file for RFC 3161 timestamp anchoring"
+            )
+        if not self.s3_archive_enabled or not self.s3_archive_bucket:
+            raise ValueError(
+                "strict runtime requires s3_archive_enabled and s3_archive_bucket for WORM archival"
+            )
+        if self.s3_archive_lock_mode != "COMPLIANCE":
+            raise ValueError(
+                "strict runtime requires s3_archive_lock_mode='COMPLIANCE' for WORM retention"
+            )
+        if self.max_wal_bytes <= 0:
+            raise ValueError(
+                "strict runtime requires max_wal_bytes > 0 so finalized WAL segments are archived"
+            )
         if self.auth_mode in {"api_key", "api_key_mtls"}:
             configured = self.get_api_key_principals()
             missing = sorted(

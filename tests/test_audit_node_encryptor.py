@@ -13,12 +13,14 @@ from aegis.core.audit_node_encryptor import (
     AuditNodeEncryptor,
 )
 
+_TEST_SALT = b"\x02" * 16
+
 # ── Constructor validation ────────────────────────────────────────────────────
 
 
 class TestConstructor:
     def test_valid_32_byte_key(self):
-        enc = AuditNodeEncryptor(master_key=os.urandom(32))
+        enc = AuditNodeEncryptor(master_key=os.urandom(32), salt=_TEST_SALT)
         assert enc is not None
 
     def test_short_key_raises(self):
@@ -39,7 +41,7 @@ class TestConstructor:
 
 class TestEncryptDecryptRoundTrip:
     def _enc(self) -> AuditNodeEncryptor:
-        return AuditNodeEncryptor(master_key=os.urandom(32))
+        return AuditNodeEncryptor(master_key=os.urandom(32), salt=_TEST_SALT)
 
     def _node(self) -> dict[str, object]:
         return {
@@ -99,7 +101,7 @@ class TestEncryptDecryptRoundTrip:
 
 class TestAADBinding:
     def _enc(self) -> AuditNodeEncryptor:
-        return AuditNodeEncryptor(master_key=os.urandom(32))
+        return AuditNodeEncryptor(master_key=os.urandom(32), salt=_TEST_SALT)
 
     def test_wrong_node_hash_fails(self):
         enc = self._enc()
@@ -127,7 +129,7 @@ class TestAADBinding:
 
 class TestTamperDetection:
     def _enc(self) -> AuditNodeEncryptor:
-        return AuditNodeEncryptor(master_key=os.urandom(32))
+        return AuditNodeEncryptor(master_key=os.urandom(32), salt=_TEST_SALT)
 
     def test_bit_flip_in_ciphertext_fails(self):
         enc = self._enc()
@@ -179,7 +181,7 @@ class TestSalt:
 
 class TestDEKCache:
     def test_same_dek_reused_across_calls(self):
-        enc = AuditNodeEncryptor(master_key=os.urandom(32))
+        enc = AuditNodeEncryptor(master_key=os.urandom(32), salt=_TEST_SALT)
         # Populate cache
         enc._derive_dek("tenant-x")
         dek_first = enc._dek_cache["tenant-x"]
@@ -187,13 +189,13 @@ class TestDEKCache:
         assert dek_first == dek_second
 
     def test_different_tenants_different_deks(self):
-        enc = AuditNodeEncryptor(master_key=os.urandom(32))
+        enc = AuditNodeEncryptor(master_key=os.urandom(32), salt=_TEST_SALT)
         dek_a = enc._derive_dek("tenant-a")
         dek_b = enc._derive_dek("tenant-b")
         assert dek_a != dek_b
 
     def test_clear_dek_cache(self):
-        enc = AuditNodeEncryptor(master_key=os.urandom(32))
+        enc = AuditNodeEncryptor(master_key=os.urandom(32), salt=_TEST_SALT)
         enc._derive_dek("t")
         assert "t" in enc._dek_cache
         enc.clear_dek_cache()
@@ -207,8 +209,47 @@ class TestFromEnv:
     def test_from_env_reads_hex_key(self, monkeypatch):
         key = os.urandom(32)
         monkeypatch.setenv("AEGIS_AUDIT_MASTER_KEY", key.hex())
+        monkeypatch.setenv("AEGIS_AUDIT_HKDF_SALT", "11" * 16)
         enc = AuditNodeEncryptor.from_env()
         assert isinstance(enc, AuditNodeEncryptor)
+
+    def test_constructor_requires_non_null_salt(self):
+        with pytest.raises(ValueError, match="salt"):
+            AuditNodeEncryptor(master_key=os.urandom(32))
+
+    def test_constructor_rejects_short_salt(self):
+        with pytest.raises(ValueError, match="salt"):
+            AuditNodeEncryptor(master_key=os.urandom(32), salt=b"short")
+
+    def test_from_env_requires_salt(self, monkeypatch):
+        monkeypatch.setenv("AEGIS_AUDIT_MASTER_KEY", os.urandom(32).hex())
+        monkeypatch.delenv("AEGIS_AUDIT_HKDF_SALT", raising=False)
+        with pytest.raises(AuditNodeEncryptionError, match="AEGIS_AUDIT_HKDF_SALT"):
+            AuditNodeEncryptor.from_env()
+
+    def test_from_env_rejects_invalid_salt_hex(self, monkeypatch):
+        monkeypatch.setenv("AEGIS_AUDIT_MASTER_KEY", os.urandom(32).hex())
+        monkeypatch.setenv("AEGIS_AUDIT_HKDF_SALT", "not-hex")
+        with pytest.raises(AuditNodeEncryptionError, match="AEGIS_AUDIT_HKDF_SALT"):
+            AuditNodeEncryptor.from_env()
+
+    def test_from_env_rejects_short_salt(self, monkeypatch):
+        monkeypatch.setenv("AEGIS_AUDIT_MASTER_KEY", os.urandom(32).hex())
+        monkeypatch.setenv("AEGIS_AUDIT_HKDF_SALT", "11" * 8)
+        with pytest.raises(AuditNodeEncryptionError, match="at least 16 bytes"):
+            AuditNodeEncryptor.from_env()
+
+    def test_from_env_salt_binds_ciphertext(self, monkeypatch):
+        key = os.urandom(32)
+        node = {"state_id": "x", "tenant_id": "t"}
+        monkeypatch.setenv("AEGIS_AUDIT_MASTER_KEY", key.hex())
+        monkeypatch.setenv("AEGIS_AUDIT_HKDF_SALT", "11" * 16)
+        enc = AuditNodeEncryptor.from_env()
+        ct = enc.encrypt_node("t", node, "h" * 64)
+        monkeypatch.setenv("AEGIS_AUDIT_HKDF_SALT", "22" * 16)
+        other = AuditNodeEncryptor.from_env()
+        with pytest.raises(AuditNodeEncryptionError):
+            other.decrypt_node("t", ct, "h" * 64)
 
     def test_from_env_missing_raises(self, monkeypatch):
         monkeypatch.delenv("AEGIS_AUDIT_MASTER_KEY", raising=False)
@@ -228,6 +269,7 @@ class TestFromEnv:
     def test_round_trip_via_env(self, monkeypatch):
         key = os.urandom(32)
         monkeypatch.setenv("AEGIS_AUDIT_MASTER_KEY", key.hex())
+        monkeypatch.setenv("AEGIS_AUDIT_HKDF_SALT", "aa" * 16)
         enc = AuditNodeEncryptor.from_env()
         node = {"state_id": "x", "tenant_id": "t"}
         ct = enc.encrypt_node("t", node, "h" * 64)
@@ -241,7 +283,7 @@ class TestFromEnv:
 class TestIntegration:
     def test_encrypt_realistic_audit_node(self):
         key = os.urandom(32)
-        enc = AuditNodeEncryptor(master_key=key)
+        enc = AuditNodeEncryptor(master_key=key, salt=_TEST_SALT)
         node_dict: dict[str, object] = {
             "state_id": "req-abc-001",
             "timestamp": 1700000000.123456789,
@@ -277,7 +319,7 @@ class TestIntegration:
         assert audit_key != phi_key  # probabilistically true for random keys
 
     def test_json_serialization_preserved(self):
-        enc = AuditNodeEncryptor(master_key=os.urandom(32))
+        enc = AuditNodeEncryptor(master_key=os.urandom(32), salt=_TEST_SALT)
         node = {"nested": {"a": 1, "b": [1, 2, 3]}, "top": True}
         ct = enc.encrypt_node("t", node, "h")
         recovered = enc.decrypt_node("t", ct, "h")

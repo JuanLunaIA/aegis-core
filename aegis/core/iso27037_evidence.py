@@ -61,6 +61,8 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any
 
 from aegis.core.crypto_audit import SignatureAssurance, chain_signature_assurance
+from aegis.core.report_signing import sign_report as _sign_report_attachment
+from aegis.core.report_signing import verify_report_signatures as _verify_report_signatures
 
 if TYPE_CHECKING:
     from aegis.core.crypto_audit import CryptographicAuditLedger
@@ -283,9 +285,10 @@ class EvidencePackage:
     legal_admissibility: str
     legal_admissibility_justification: str = field(default="")
     integrity_seal: str = field(default="")
+    signatures: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload = {
             "package_id": self.package_id,
             "acquisition_metadata": self.acquisition_metadata.to_dict(),
             "chain_of_custody": [e.to_dict() for e in self.chain_of_custody],
@@ -298,16 +301,66 @@ class EvidencePackage:
             "legal_admissibility_justification": self.legal_admissibility_justification,
             "integrity_seal": self.integrity_seal,
         }
+        if self.signatures:
+            payload["signatures"] = self.signatures
+        return payload
 
 
 # ── Seal helpers ──────────────────────────────────────────────────────────────
 
 
 def _compute_seal(package_dict: dict[str, Any]) -> str:
-    """SHA-256 over canonical JSON of *package_dict* with ``integrity_seal`` set to ''."""
-    payload = {k: v for k, v in package_dict.items() if k != "integrity_seal"}
+    """SHA-256 over canonical JSON of *package_dict* excluding seal/signatures."""
+    payload = {k: v for k, v in package_dict.items() if k not in {"integrity_seal", "signatures"}}
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
     return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def evidence_package_signing_payload(package: EvidencePackage | dict[str, Any]) -> bytes:
+    """Canonical payload bytes signed for an evidence package (no signatures key)."""
+    package_dict = package.to_dict() if isinstance(package, EvidencePackage) else dict(package)
+    body = {k: v for k, v in package_dict.items() if k != "signatures"}
+    return json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()
+
+
+def sign_evidence_package(
+    package: EvidencePackage,
+    *,
+    ed25519_private_key: bytes | None = None,
+    pqc_signer: Any | None = None,
+    rfc3161_token: bytes | None = None,
+    rfc3161_subject_sha256: str | None = None,
+    rfc3161_tsa_url: str = "",
+) -> EvidencePackage:
+    """Attach detached asymmetric and/or RFC 3161 signatures to a sealed package."""
+    package.signatures = _sign_report_attachment(
+        evidence_package_signing_payload(package),
+        ed25519_private_key=ed25519_private_key,
+        pqc_signer=pqc_signer,
+        rfc3161_token=rfc3161_token,
+        rfc3161_subject_sha256=rfc3161_subject_sha256,
+        rfc3161_tsa_url=rfc3161_tsa_url,
+    )
+    return package
+
+
+def verify_evidence_package_signatures(
+    package: EvidencePackage | dict[str, Any],
+    *,
+    trusted_ed25519_hex: str | None = None,
+    trusted_pqc_hex: str | None = None,
+) -> bool:
+    """Verify the package's detached signatures against pinned public keys."""
+    package_dict = package.to_dict() if isinstance(package, EvidencePackage) else dict(package)
+    attachment = package_dict.get("signatures")
+    if not isinstance(attachment, dict):
+        return False
+    return _verify_report_signatures(
+        evidence_package_signing_payload(package_dict),
+        attachment,
+        trusted_ed25519_hex=trusted_ed25519_hex,
+        trusted_pqc_hex=trusted_pqc_hex,
+    )
 
 
 def verify_seal(package_dict: dict[str, Any]) -> bool:
@@ -354,6 +407,8 @@ def build_evidence_package(
     acquisition_reason: str = "",
     legal_admissibility_override: LegalAdmissibility | None = None,
     legal_admissibility_justification: str = "",
+    ed25519_private_key: bytes | None = None,
+    pqc_signer: Any | None = None,
 ) -> EvidencePackage:
     """Build an ISO/IEC 27037-oriented evidence package from *ledger*.
 
@@ -479,6 +534,8 @@ def build_evidence_package(
     # Compute and attach seal
     pkg_dict = pkg.to_dict()
     pkg.integrity_seal = _compute_seal(pkg_dict)
+    if ed25519_private_key is not None or pqc_signer is not None:
+        sign_evidence_package(pkg, ed25519_private_key=ed25519_private_key, pqc_signer=pqc_signer)
     return pkg
 
 

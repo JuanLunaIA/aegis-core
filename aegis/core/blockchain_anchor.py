@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import secrets
 import time
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
@@ -88,7 +89,10 @@ class RFC3161AnchorBackend:
         )
 
     async def verify(self, receipt: AnchorReceipt, expected_root: str) -> bool:
-        if receipt.metadata.get("merkle_root") != expected_root:
+        recorded = receipt.metadata.get("merkle_root")
+        if not isinstance(recorded, str) or not isinstance(expected_root, str):
+            return False
+        if not secrets.compare_digest(recorded, expected_root):
             return False
         result = await asyncio.to_thread(self._ts.verify, receipt.metadata)
         return result.valid

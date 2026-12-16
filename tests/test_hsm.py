@@ -11,11 +11,39 @@ object graph (lib → token → session → key objects).
 from __future__ import annotations
 
 import sys
+from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
 import pytest
 
 # ── PKCS#11 mock helpers ──────────────────────────────────────────────────────
+
+
+@contextmanager
+def _installed_pkcs11(mod: MagicMock):
+    """Install a mock ``pkcs11`` in sys.modules and restore only those keys.
+
+    ``patch.dict(sys.modules, ...)`` restores the whole mapping on exit, which
+    drops any module imported inside the block — cryptography's serialization
+    and backend submodules load lazily during HSM signing, so their eviction
+    leaves duplicate module identities that break later crypto operations.
+    """
+    entries = {
+        "pkcs11": mod,
+        "pkcs11.util.rsa": mod.util.rsa,
+        "pkcs11.mechanisms": mod.mechanisms,
+        "pkcs11.util.ec": mod.util.ec,
+    }
+    saved = {name: sys.modules.get(name) for name in entries}
+    sys.modules.update(entries)
+    try:
+        yield mod
+    finally:
+        for name, previous in saved.items():
+            if previous is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = previous
 
 
 def _make_pkcs11_module() -> MagicMock:
@@ -140,15 +168,7 @@ def pkcs11_rsa_env():
         )
     )
 
-    with patch.dict(
-        sys.modules,
-        {
-            "pkcs11": pkcs11_mod,
-            "pkcs11.util.rsa": pkcs11_mod.util.rsa,
-            "pkcs11.mechanisms": pkcs11_mod.mechanisms,
-            "pkcs11.util.ec": pkcs11_mod.util.ec,
-        },
-    ):
+    with _installed_pkcs11(pkcs11_mod):
         yield pkcs11_mod, priv, pub, session
 
 
@@ -170,15 +190,7 @@ def pkcs11_ec_env():
         )
     )
 
-    with patch.dict(
-        sys.modules,
-        {
-            "pkcs11": pkcs11_mod,
-            "pkcs11.util.rsa": pkcs11_mod.util.rsa,
-            "pkcs11.mechanisms": pkcs11_mod.mechanisms,
-            "pkcs11.util.ec": pkcs11_mod.util.ec,
-        },
-    ):
+    with _installed_pkcs11(pkcs11_mod):
         yield pkcs11_mod, priv, pub, session
 
 
@@ -215,16 +227,9 @@ class TestHSMSigningBackendUnavailable:
         import aegis.core.hsm as hsm_mod
 
         mock_pkcs11 = MagicMock()
+        mock_pkcs11.util = MagicMock()
         mock_pkcs11.lib = MagicMock(side_effect=Exception("library load error"))
-        with patch.dict(
-            sys.modules,
-            {
-                "pkcs11": mock_pkcs11,
-                "pkcs11.util.rsa": MagicMock(),
-                "pkcs11.mechanisms": MagicMock(),
-                "pkcs11.util.ec": MagicMock(),
-            },
-        ):
+        with _installed_pkcs11(mock_pkcs11):
             with patch.object(hsm_mod, "_PKCS11_AVAILABLE", True):
                 backend = hsm_mod.HSMSigningBackend(library_path="/fake/libpkcs11.so")
                 assert backend.available is False
@@ -233,16 +238,9 @@ class TestHSMSigningBackendUnavailable:
         import aegis.core.hsm as hsm_mod
 
         mock_pkcs11 = MagicMock()
+        mock_pkcs11.util = MagicMock()
         mock_pkcs11.lib = MagicMock(return_value=MagicMock(get_slots=MagicMock(return_value=[])))
-        with patch.dict(
-            sys.modules,
-            {
-                "pkcs11": mock_pkcs11,
-                "pkcs11.util.rsa": MagicMock(),
-                "pkcs11.mechanisms": MagicMock(),
-                "pkcs11.util.ec": MagicMock(),
-            },
-        ):
+        with _installed_pkcs11(mock_pkcs11):
             with patch.object(hsm_mod, "_PKCS11_AVAILABLE", True):
                 backend = hsm_mod.HSMSigningBackend(library_path="/fake/libpkcs11.so")
                 assert backend.available is False
@@ -592,19 +590,55 @@ class TestLedgerHSMIntegration:
                 ledger.close()
 
     def test_integrity_check_passes_after_hsm_sign(self, tmp_path):
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import padding, rsa
+
         from aegis.core.crypto_audit import CryptographicAuditLedger
 
-        mock_backend = self._make_mock_backend()
+        private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        public_hex = (
+            private.public_key()
+            .public_bytes(
+                serialization.Encoding.DER,
+                serialization.PublicFormat.SubjectPublicKeyInfo,
+            )
+            .hex()
+        )
+
+        def _sign_pss(data: bytes):
+            signature = private.sign(
+                data,
+                padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=32),
+                hashes.SHA256(),
+            )
+            return signature, public_hex, "pkcs11-rsa-pss-sha256"
+
+        backend = MagicMock()
+        backend.available = True
+        backend.scheme_label = MagicMock(return_value="pkcs11-rsa-pss-sha256")
+        backend.sign = MagicMock(side_effect=_sign_pss)
+
         wal = str(tmp_path / "integrity.wal.jsonl")
-        ledger = CryptographicAuditLedger(wal, signing_key="", hsm_backend=mock_backend)
+        ledger = CryptographicAuditLedger(wal, signing_key="", hsm_backend=backend)
         try:
             for i in range(5):
                 ledger.commit_state(f"s{i}", float(i), b"data")
+            # Unpinned: the signature checks against the record's own key, so
+            # it is consistent but not attributed, and non-strict integrity
+            # still passes.
+            assert {ledger.signature_status(node) for node in ledger.chain} == {"unverified"}
             valid, idx = ledger.verify_integrity()
             assert valid is True
             assert idx is None
         finally:
             ledger.close()
+
+        pinned = CryptographicAuditLedger(wal, trusted_public_keys=[public_hex])
+        try:
+            assert {pinned.signature_status(node) for node in pinned.chain} == {"valid"}
+            assert pinned.verify_integrity() == (True, None)
+        finally:
+            pinned.close()
 
 
 # ── HSMManager backward-compat shim ──────────────────────────────────────────
@@ -640,3 +674,69 @@ class TestHSMManagerShim:
         mgr = HSMManager(library_path="/nonexistent.so")
         with pytest.raises(ConnectionError):
             mgr.sign_data(key_handle=1, data=b"data")
+
+
+# ── Session caching ───────────────────────────────────────────────────────────
+
+
+class TestSessionCaching:
+    def _backend(self, hsm_mod):
+        return hsm_mod.HSMSigningBackend(
+            library_path="/fake/libsofthsm2.so", key_label="aegis-signing-key"
+        )
+
+    def test_rsa_repeated_signs_do_not_requery_token(self, pkcs11_rsa_env):
+        pkcs11_mod, priv, pub, session = pkcs11_rsa_env
+        import aegis.core.hsm as hsm_mod
+
+        with patch.object(hsm_mod, "_PKCS11_AVAILABLE", True):
+            backend = self._backend(hsm_mod)
+            backend.scheme_label()
+            before = session.get_objects.call_count
+            first = backend.sign(b"one")
+            after_first = session.get_objects.call_count
+            second = backend.sign(b"two")
+        assert first[1] == second[1]
+        assert first[2] == second[2] == "pkcs11-rsa-pss-sha256"
+        assert after_first > before
+        assert session.get_objects.call_count == after_first
+
+    def test_ec_repeated_signs_do_not_requery_token(self, pkcs11_ec_env):
+        pkcs11_mod, priv, pub, session = pkcs11_ec_env
+        import aegis.core.hsm as hsm_mod
+
+        with patch.object(hsm_mod, "_PKCS11_AVAILABLE", True):
+            backend = self._backend(hsm_mod)
+            backend.scheme_label()
+            backend.sign(b"one")
+            after_first = session.get_objects.call_count
+            second = backend.sign(b"two")
+        assert second[2] == "pkcs11-ecdsa-sha256"
+        assert session.get_objects.call_count == after_first
+
+    def test_session_refresh_clears_cached_objects(self, pkcs11_rsa_env):
+        pkcs11_mod, priv, pub, session = pkcs11_rsa_env
+        import aegis.core.hsm as hsm_mod
+
+        with patch.object(hsm_mod, "_PKCS11_AVAILABLE", True):
+            backend = self._backend(hsm_mod)
+            backend.sign(b"one")
+            assert backend._cached_private_key is not None
+            assert backend._cached_public_key_hex
+            backend._try_initialize()
+            assert backend._cached_private_key is None
+            assert backend._cached_public_key_hex == ""
+            assert backend._scheme == ""
+            assert backend.sign(b"two")[1] == backend._cached_public_key_hex
+
+    def test_close_clears_cached_material(self, pkcs11_rsa_env):
+        pkcs11_mod, priv, pub, session = pkcs11_rsa_env
+        import aegis.core.hsm as hsm_mod
+
+        with patch.object(hsm_mod, "_PKCS11_AVAILABLE", True):
+            backend = self._backend(hsm_mod)
+            backend.sign(b"one")
+            backend.close()
+        assert backend._cached_private_key is None
+        assert backend._cached_public_key_hex == ""
+        assert backend._scheme == ""

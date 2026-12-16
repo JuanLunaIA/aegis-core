@@ -118,3 +118,69 @@ def test_signing_key_setting_accepts_only_32_hex_bytes():
             AegisSettings(forensic_bundle_signing_key=bad)
         # A mistyped seed is nearly the real one: it must not reach startup logs.
         assert bad[:8] not in str(excinfo.value)
+
+
+async def _export_court_ready(tmp_path: Path, **router_kwargs: object) -> httpx.Response:
+    async def auth() -> Principal:
+        return Principal(
+            subject="examiner",
+            tenant_id="tenant-a",
+            roles=frozenset({Role.ADMIN}),
+            scopes=frozenset({SCOPE_AUDIT_READ, SCOPE_AUDIT_EXPORT}),
+            auth_method="test",
+        )
+
+    now = datetime.now(UTC)
+    with CryptographicAuditLedger(
+        persistence_path=str(tmp_path / "audit.jsonl"), signing_key="test-signing-key"
+    ) as ledger:
+        ledger.commit_forensic(
+            state_id="court-1",
+            request_bytes=b"request",
+            response_bytes=b"response",
+            tenant_id="tenant-a",
+            model="model-v1",
+        )
+        app = FastAPI()
+        app.include_router(build_audit_router(ledger, auth, **router_kwargs), prefix="/v1/audit")
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client:
+            return await client.post(
+                "/v1/audit/forensics/court-ready",
+                json={
+                    "start_time": (now - timedelta(minutes=1)).isoformat(),
+                    "end_time": (now + timedelta(minutes=1)).isoformat(),
+                    "operator": "Examiner A",
+                    "acquisition_reason": "Authorized test",
+                    "time_synchronization_method": "NTS",
+                },
+            )
+
+
+@pytest.mark.asyncio
+async def test_court_ready_endpoint_returns_verifiable_bundle(tmp_path):
+    from aegis.core.court_ready_bundle import verify_court_ready_bundle
+
+    response = await _export_court_ready(tmp_path, bundle_signing_key=SEED)
+
+    assert response.status_code == 200, response.text
+    assert response.headers["x-aegis-court-ready"] == "true"
+    assert response.headers["x-aegis-bundle-signed"] == "true"
+    public_hex = (
+        Ed25519PrivateKey.from_private_bytes(SEED)
+        .public_key()
+        .public_bytes(Encoding.Raw, PublicFormat.Raw)
+        .hex()
+    )
+    result = verify_court_ready_bundle(response.content, trusted_public_key_hex=public_hex)
+    assert result.valid is True, result.errors
+    assert result.manifest is not None
+    assert result.manifest["bundle_version"] == "aegis-court-ready-bundle-v1"
+
+
+@pytest.mark.asyncio
+async def test_court_ready_endpoint_refuses_unsigned_in_strict_mode(tmp_path):
+    response = await _export_court_ready(tmp_path, require_signed_bundle=True)
+    assert response.status_code == 503
+    assert "AEGIS_FORENSIC_BUNDLE_SIGNING_KEY" in response.json()["detail"]

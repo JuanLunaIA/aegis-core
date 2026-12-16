@@ -201,64 +201,13 @@ _ASYMMETRIC_SCHEMES = frozenset({_PKCS11_RSA_SCHEME, _PKCS11_EC_SCHEME})
 def _verify_asymmetric(public_key_der: bytes, scheme: str, data: bytes, signature: bytes) -> bool:
     """Verify an asymmetric HSM signature using the published public key.
 
-    Uses ``cryptography`` only — no HSM is required at verify time.
-
-    * ``pkcs11-rsa-pss-sha256`` — RSA-PSS over SHA-256, MGF1-SHA-256, salt=32
-      (matching ``CKM_SHA256_RSA_PKCS_PSS`` as emitted by the HSM backend).
-    * ``pkcs11-ecdsa-sha256`` — ECDSA over SHA-256.  PKCS#11 ``CKM_ECDSA``
-      emits the raw ``r ‖ s`` concatenation, whereas ``cryptography`` expects a
-      DER-encoded signature, so we reconstruct the DER form before verifying.
-
-    Returns ``False`` (never raises) on any malformed input, key-load failure,
-    or signature mismatch.
+    Delegates to :func:`aegis.core.hsm.verify_pkcs11_signature` so the
+    operator seal and the audit ledger share one PKCS#11 verification
+    implementation (RSA-PSS SHA-256 / ECDSA SHA-256 over exported SPKI DER).
     """
-    from cryptography.exceptions import InvalidSignature
-    from cryptography.hazmat.primitives import hashes
-    from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
-    from cryptography.hazmat.primitives.asymmetric import utils as asym_utils
-    from cryptography.hazmat.primitives.serialization import load_der_public_key
+    from aegis.core.hsm import verify_pkcs11_signature  # noqa: PLC0415
 
-    try:
-        public_key = load_der_public_key(public_key_der)
-    except Exception as exc:
-        logger.warning("operator_seal: could not load public key for %s: %s", scheme, exc)
-        return False
-
-    try:
-        if scheme == _PKCS11_RSA_SCHEME:
-            if not isinstance(public_key, rsa.RSAPublicKey):
-                logger.warning("operator_seal: RSA scheme requires an RSA public key")
-                return False
-            public_key.verify(
-                signature,
-                data,
-                padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=32),
-                hashes.SHA256(),
-            )
-            return True
-        if scheme == _PKCS11_EC_SCHEME:
-            if len(signature) == 0 or len(signature) % 2 != 0:
-                logger.warning(
-                    "operator_seal: malformed raw ECDSA signature (length %d)", len(signature)
-                )
-                return False
-            half = len(signature) // 2
-            r = int.from_bytes(signature[:half], "big")
-            s = int.from_bytes(signature[half:], "big")
-            der_sig = asym_utils.encode_dss_signature(r, s)
-            if not isinstance(public_key, ec.EllipticCurvePublicKey):
-                logger.warning("operator_seal: EC scheme requires an EC public key")
-                return False
-            public_key.verify(der_sig, data, ec.ECDSA(hashes.SHA256()))
-            return True
-    except InvalidSignature:
-        return False
-    except Exception as exc:
-        logger.warning("operator_seal: asymmetric verify error (%s): %s", scheme, exc)
-        return False
-
-    logger.warning("operator_seal: unsupported asymmetric scheme %r", scheme)
-    return False
+    return verify_pkcs11_signature(public_key_der, scheme, data, signature)
 
 
 # ── Gate ─────────────────────────────────────────────────────────────────────

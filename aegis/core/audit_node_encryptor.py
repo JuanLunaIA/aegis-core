@@ -44,7 +44,8 @@ Usage::
     from aegis.core.audit_node_encryptor import AuditNodeEncryptor
 
     master_key = os.urandom(32)  # a key you manage; see Environment variables below
-    enc = AuditNodeEncryptor(master_key=master_key)
+    hkdf_salt = os.urandom(16)   # unique per deployment; required, never all-zero
+    enc = AuditNodeEncryptor(master_key=master_key, salt=hkdf_salt)
 
     # Encrypt before persisting to WAL
     node_dict = audit_node.to_dict()
@@ -62,6 +63,11 @@ Environment variables
     gateway.  Do NOT reuse ``AEGIS_SIGNING_KEY`` — key separation is required for
     defense in depth.
     Example: ``export AEGIS_AUDIT_MASTER_KEY=$(python -c "import os,binascii;print(binascii.hexlify(os.urandom(32)).decode())")``
+
+``AEGIS_AUDIT_HKDF_SALT``
+    Hex-encoded per-deployment HKDF salt, at least 16 bytes. Required by
+    ``from_env()``; a missing or short salt fails closed rather than deriving
+    keys under HKDF's all-zero default.
 """
 
 from __future__ import annotations
@@ -75,8 +81,10 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 _NONCE_SIZE = 12  # 96-bit (NIST SP 800-38D recommended)
 _KEY_SIZE = 32  # AES-256
+_SALT_MIN_SIZE = 16  # per-deployment HKDF salt floor (128 bits)
 _HKDF_HASH = hashes.SHA256()
 _HKDF_INFO_PREFIX = b"audit-node-dek:"
+_SALT_ENV = "AEGIS_AUDIT_HKDF_SALT"
 
 
 class AuditNodeEncryptionError(ValueError):
@@ -92,15 +100,21 @@ class AuditNodeEncryptor:
         32-byte master encryption key.  Sourced from ``AEGIS_AUDIT_MASTER_KEY``;
         must be distinct from the signing key and PHI master key.
     salt:
-        Optional 16-byte HKDF salt.  ``None`` uses the all-zero HKDF default;
-        supply a per-deployment random salt for maximum security.
+        Mandatory per-deployment HKDF salt, at least 16 bytes. It is not
+        defaulted: ``None`` or a short salt raises ``ValueError`` so a
+        deployment cannot silently derive keys under the all-zero default.
     """
 
     def __init__(self, master_key: bytes, salt: bytes | None = None) -> None:
         if len(master_key) != _KEY_SIZE:
             raise ValueError(f"master_key must be exactly {_KEY_SIZE} bytes, got {len(master_key)}")
+        if not isinstance(salt, (bytes, bytearray)) or len(salt) < _SALT_MIN_SIZE:
+            raise ValueError(
+                f"salt is required and must be at least {_SALT_MIN_SIZE} bytes; "
+                f"supply a unique per-deployment value via {_SALT_ENV}"
+            )
         self._master_key = master_key
-        self._salt = salt
+        self._salt = bytes(salt)
         self._dek_cache: dict[str, bytes] = {}
 
     # ── Encryption ────────────────────────────────────────────────────────────
@@ -187,12 +201,17 @@ class AuditNodeEncryptor:
 
     @classmethod
     def from_env(cls) -> AuditNodeEncryptor:
-        """Construct from ``AEGIS_AUDIT_MASTER_KEY`` (hex-encoded).
+        """Construct from ``AEGIS_AUDIT_MASTER_KEY`` and ``AEGIS_AUDIT_HKDF_SALT``.
+
+        Both values are hex-encoded. The salt is mandatory and must decode to
+        at least 16 bytes; omitting it fails closed instead of using the all-zero
+        HKDF default.
 
         Raises
         ------
         AuditNodeEncryptionError
-            When the environment variable is absent or not a valid 32-byte hex key.
+            When either environment variable is absent, malformed, odd-length,
+            or below its minimum size.
         """
         raw = os.environ.get("AEGIS_AUDIT_MASTER_KEY", "")
         if not raw:
@@ -208,7 +227,21 @@ class AuditNodeEncryptor:
             raise AuditNodeEncryptionError(
                 f"AEGIS_AUDIT_MASTER_KEY must be 32 bytes (64 hex chars), got {len(key)} bytes."
             )
-        return cls(master_key=key)
+        raw_salt = os.environ.get(_SALT_ENV, "")
+        if not raw_salt:
+            raise AuditNodeEncryptionError(
+                f"{_SALT_ENV} is not set; supply a unique per-deployment HKDF salt."
+            )
+        try:
+            salt = bytes.fromhex(raw_salt)
+        except ValueError as exc:
+            raise AuditNodeEncryptionError(f"{_SALT_ENV} is not valid hex.") from exc
+        if len(salt) < _SALT_MIN_SIZE:
+            raise AuditNodeEncryptionError(
+                f"{_SALT_ENV} must be at least {_SALT_MIN_SIZE} bytes "
+                f"({_SALT_MIN_SIZE * 2} hex chars), got {len(salt)} bytes."
+            )
+        return cls(master_key=key, salt=salt)
 
     # ── Internal helpers ──────────────────────────────────────────────────────
 

@@ -19,6 +19,14 @@ from typing import Protocol, runtime_checkable
 from urllib.parse import urlsplit
 
 import httpx
+from cryptography import x509
+
+from aegis.core.rfc3161_cms import (
+    CMSVerificationError,
+    extract_tst_info_nonce,
+    parse_time_stamp_response,
+    verify_timestamp_token,
+)
 
 _SHA256_ALGORITHM_IDENTIFIER = bytes.fromhex("300d06096086480165030402010500")
 _ACCEPTED_PKI_STATUSES = frozenset({0, 1})  # granted, grantedWithMods
@@ -334,6 +342,96 @@ class RFC3161AnchorClient:
                 os.close(directory_fd)
         finally:
             temporary.unlink(missing_ok=True)
+
+
+class CryptographyRFC3161Verifier:
+    """Pure-Python RFC 3161 TSR/CMS verifier using ``cryptography``.
+
+    Parses the TimeStampResp, enforces PKI status grant/grantWithMods, verifies
+    the CMS SignedData (messageDigest binding, TSA signature, TSTInfo
+    messageImprint) against explicit trust anchors, and requires the TSTInfo
+    nonce to equal the request nonce. No subprocess is spawned, so the
+    verifier is usable after the gateway's seccomp filter loads.
+
+    Not established: revocation (OCSP/CRL) — the same boundary as
+    :func:`aegis.core.rfc3161_cms.verify_timestamp_token`.
+    """
+
+    def __init__(self, *, ca_file: Path) -> None:
+        path = Path(ca_file)
+        if not path.exists():
+            raise ValueError(f"RFC 3161 trust path does not exist: {path}")
+        try:
+            anchors = x509.load_pem_x509_certificates(path.read_bytes())
+        except Exception as exc:
+            raise ValueError("RFC 3161 CA file is not valid PEM certificates") from exc
+        if not anchors:
+            raise ValueError("RFC 3161 CA file contains no certificates")
+        self._anchors = list(anchors)
+
+    def verify(
+        self,
+        *,
+        request_der: bytes,
+        response_der: bytes,
+        expected_imprint: bytes,
+        expected_nonce: int,
+    ) -> VerificationResult:
+        try:
+            status, token = parse_time_stamp_response(response_der)
+        except CMSVerificationError as exc:
+            return VerificationResult(
+                pki_status=-1,
+                message_imprint=None,
+                nonce=None,
+                cms_trusted=False,
+                detail=f"malformed timestamp response: {exc}",
+            )
+        if status not in _ACCEPTED_PKI_STATUSES or token is None:
+            return VerificationResult(
+                pki_status=status,
+                message_imprint=None,
+                nonce=None,
+                cms_trusted=False,
+                detail="timestamp authority did not grant a token",
+            )
+        try:
+            verified = verify_timestamp_token(
+                token, expected_imprint=expected_imprint, trust_anchors=self._anchors
+            )
+            nonce = extract_tst_info_nonce(verified.tst_info)
+        except CMSVerificationError as exc:
+            return VerificationResult(
+                pki_status=status,
+                message_imprint=None,
+                nonce=None,
+                cms_trusted=False,
+                detail=f"CMS verification failed: {exc}",
+            )
+        if not verified.chain_verified:
+            return VerificationResult(
+                pki_status=status,
+                message_imprint=verified.message_imprint,
+                nonce=nonce,
+                cms_trusted=False,
+                detail="timestamp signer did not chain to an explicit trust anchor",
+            )
+        if expected_nonce > 0 and nonce != expected_nonce:
+            return VerificationResult(
+                pki_status=status,
+                message_imprint=verified.message_imprint,
+                nonce=nonce,
+                cms_trusted=False,
+                detail="timestamp nonce does not match the request",
+            )
+        return VerificationResult(
+            pki_status=status,
+            message_imprint=verified.message_imprint,
+            nonce=nonce,
+            cms_trusted=True,
+            signer=verified.signer.subject.rfc4514_string(),
+            detail="cryptography CMS verification against explicit trust anchors",
+        )
 
 
 class OpenSSLRFC3161Verifier:

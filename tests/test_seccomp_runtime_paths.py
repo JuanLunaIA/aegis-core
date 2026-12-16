@@ -305,24 +305,47 @@ def test_plain_gateway_keeps_the_default_profile(tmp_path: Path) -> None:
     assert not SQLITE_SYSCALLS & SeccompGuard.DEFAULT_PROFILE.allowed_syscalls
 
 
-# ── REG-D105: RFC 3161 anchoring cannot run behind the filter ─────────────────
+# ── REG-D105 superseded: TSA verification runs in-process under the filter ───
 
 
-def test_tsa_is_refused_before_the_filter_loads(tmp_path: Path) -> None:
-    """Development mode continues without the filter; the filter is never loaded."""
-    ca = tmp_path / "tsa-ca.pem"
-    ca.write_text("placeholder: the verifier reads it only when verifying\n")
+def _write_valid_ca(tmp_path: Path) -> Path:
+    from datetime import UTC, datetime, timedelta
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import NameOID
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Test TSA Root")])
+    now = datetime.now(UTC)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=365))
+        .sign(key, hashes.SHA256())
+    )
+    path = tmp_path / "tsa-ca.pem"
+    path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    return path
+
+
+def test_tsa_verification_is_compatible_with_the_seccomp_filter(tmp_path: Path) -> None:
+    ca = _write_valid_ca(tmp_path)
     guard = _guard(sandbox=False)
     _start(
         _settings(tmp_path, tsa_url="https://tsa.invalid/tsr", tsa_ca_file=ca),
         guard,
     )
-    guard.apply_filter.assert_not_called()
+    guard.apply_filter.assert_called_once()
 
 
 def test_tsa_in_a_sandbox_leaves_the_guard_alone(tmp_path: Path) -> None:
-    ca = tmp_path / "tsa-ca.pem"
-    ca.write_text("placeholder\n")
+    ca = _write_valid_ca(tmp_path)
     guard = _guard(sandbox=True)
     _start(_settings(tmp_path, tsa_url="https://tsa.invalid/tsr", tsa_ca_file=ca), guard)
     guard.apply_filter.assert_called_once()
