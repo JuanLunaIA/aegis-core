@@ -27,6 +27,13 @@ import pytest
 
 from aegis.consensus.runtime import GossipStartupError, _new_accumulator, describe, start_gossip
 
+try:  # pragma: no cover - depends on optional native build
+    import aegis_rust  # noqa: F401
+except ImportError:  # pragma: no cover
+    _HAS_AEGIS_RUST = False
+else:  # pragma: no cover
+    _HAS_AEGIS_RUST = True
+
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from pathlib import Path
 
@@ -119,6 +126,7 @@ class TestMisconfigurationIsLoud:
             await start_gossip(_Config())
 
 
+@pytest.mark.skipif(not _HAS_AEGIS_RUST, reason="aegis_rust extension not installed")
 def test_new_accumulator_uses_the_native_causal_mmr_binding() -> None:
     accumulator = _new_accumulator(7)
 
