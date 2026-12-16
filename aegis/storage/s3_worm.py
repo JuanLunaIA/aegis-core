@@ -324,6 +324,10 @@ class S3WormArchiver:
             raise TypeError("data must be bytes")
         now = datetime.now(UTC)
         retention_end = self._validate_retention(retain_until or now + self._retention, now)
+        if retention_end.microsecond:
+            # S3 stores Object Lock retain-until at one-second precision; round
+            # up so the returned timestamp is never earlier than the request.
+            retention_end = retention_end.replace(microsecond=0) + timedelta(seconds=1)
         digest = hashlib.sha256(data).digest()
         digest_hex = digest.hex()
         checksum = base64.b64encode(digest).decode("ascii")
