@@ -113,8 +113,8 @@ Use the chart at `deploy/helm/`. It renders a `StatefulSet` with one volume clai
 
 | Capability | Why it fails | Action |
 | --- | --- | --- |
-| RFC 3161 timestamping | Needs a reachable TSA | Leave `AEGIS_TSA_URL` unset |
-| S3 Object Lock archival | Needs an object store | Leave `AEGIS_S3_ARCHIVE_ENABLED=false` |
+| RFC 3161 timestamping | Needs a reachable TSA | Provide an in-enclave TSA and set `AEGIS_TSA_URL` + `AEGIS_TSA_CA_FILE`; strict runtime refuses to start without them |
+| S3 Object Lock archival | Needs an object store | Provide an in-enclave S3-compatible Object Lock endpoint and set `AEGIS_S3_ARCHIVE_ENABLED=true` with `AEGIS_S3_ARCHIVE_LOCK_MODE=COMPLIANCE`; strict runtime refuses to start without WORM archival |
 | SIEM HTTP export | Needs a reachable collector | Leave `AEGIS_SIEM_URL` unset, or point it inside the enclave |
 | Webhook alerts | **Not wired in 6.0.0** — `AEGIS_WEBHOOK_URL` is read by no code path (`AUD-35`); the alert sender reads `AEGIS_SIEM_URL` | Leave both empty |
 | Upstream model provider | Needs the provider | Point `AEGIS_BACKEND_URL` at an in-enclave model service |

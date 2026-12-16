@@ -119,7 +119,8 @@ Strict mode refuses to bind rather than starting degraded:
 | Identity HMAC key under 32 bytes | Refuses |
 | Configured PKCS#11 backend unavailable | Refuses |
 | WAL path already locked by another writer | Refuses with `WalWriterConflictError` |
-| `tsa_url` set while the seccomp filter is about to load | Refuses: RFC 3161 verification runs the `openssl` binary, which the profile forbids (`REG-D105`) |
+| `tsa_url` without `tsa_ca_file` | Refuses in strict runtime: RFC 3161 anchoring requires explicit trust anchors |
+| `s3_archive_enabled=false`, non-`COMPLIANCE` lock mode, or `max_wal_bytes<=0` | Refuses in strict runtime: finalized WAL segments must reach Object Lock WORM archival |
 
 A refusal to start is the system working. The correct response is to read the error and fix the configuration, not to relax the setting that produced it.
 
@@ -140,7 +141,7 @@ The seccomp filter's default action is `SCMP_ACT_KILL_PROCESS`. A syscall outsid
 | WAL rotation (`max_wal_bytes > 0`, required by S3 archival) | `chmod` on the segment path; `mkdir` on a directory that already existed | `fchmod` on the open descriptor (in the default profile); `mkdir` only when the directory is missing |
 | S3 archival journal, cryptographic-shredding vault | SQLite's `pread64`, `pwrite64`, `ftruncate`, `geteuid`, and `fchown` when running as root | The lifespan loads `SQLITE_SYSCALLS` when archival, shredding or the SQLite HA sequence store is configured |
 | Terminal outbox (`terminal_outbox_enabled = True`) | Spool rollback, compaction descriptor duplication, and mode setting | The lifespan loads `TERMINAL_OUTBOX_SYSCALLS` (`ftruncate`, `dup`, `dup3`, `chmod`, `fchmodat`) when the outbox is configured |
-| RFC 3161 anchoring | `execve` of the `openssl` binary | Refused at startup (§7); not supported behind the filter |
+| RFC 3161 anchoring | `execve` of the `openssl` binary in the old verifier | Gateway uses `CryptographyRFC3161Verifier` (in-process CMS + nonce verification; no subprocess), covered by `tests/test_seccomp_runtime_paths.py` |
 
 A kill leaves the chain in the same state as any crash: every node whose `fsync` completed replays, and the call in flight has no record (row 16). The profile covers the flows that have been driven under the real filter; a path none of them reaches can still be outside it. `tests/test_seccomp_runtime_paths.py` runs each flow under the real filter in a child interpreter, because the filter is skipped inside pytest.
 
