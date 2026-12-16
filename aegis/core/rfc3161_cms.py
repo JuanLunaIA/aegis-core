@@ -125,13 +125,26 @@ def _reencode(tag: int, value: bytes) -> bytes:
     return bytes([tag, 0x80 | len(length)]) + length + value
 
 
-def _verify_signature(certificate: x509.Certificate, signature: bytes, payload: bytes) -> None:
+#: OIDs for CMS digest algorithms we verify (SHA-256/384/512 from FIPS 180).
+_DIGEST_ALGORITHMS: dict[str, type[hashes.HashAlgorithm]] = {
+    "2.16.840.1.101.3.4.2.1": hashes.SHA256,
+    "2.16.840.1.101.3.4.2.2": hashes.SHA384,
+    "2.16.840.1.101.3.4.2.3": hashes.SHA512,
+}
+
+
+def _verify_signature(
+    certificate: x509.Certificate,
+    signature: bytes,
+    payload: bytes,
+    digest_algorithm: hashes.HashAlgorithm,
+) -> None:
     key = certificate.public_key()
     try:
         if isinstance(key, rsa.RSAPublicKey):
-            key.verify(signature, payload, padding.PKCS1v15(), hashes.SHA256())
+            key.verify(signature, payload, padding.PKCS1v15(), digest_algorithm)
         elif isinstance(key, ec.EllipticCurvePublicKey):
-            key.verify(signature, payload, ec.ECDSA(hashes.SHA256()))
+            key.verify(signature, payload, ec.ECDSA(digest_algorithm))
         elif isinstance(key, Ed25519PublicKey):
             key.verify(signature, payload)
         else:
@@ -220,18 +233,29 @@ def verify_timestamp_token(
 
     signed_attrs_raw: bytes | None = None
     signature: bytes | None = None
+    digest_oid: str | None = None
     for attr_tag, attr_value in info:
         if attr_tag == 0xA0:  # [0] IMPLICIT signedAttrs
             signed_attrs_raw = attr_value
         elif attr_tag == 0x04:
             signature = attr_value
+        elif attr_tag == 0x30 and digest_oid is None:
+            algo_parts = _children(attr_value)
+            if algo_parts and algo_parts[0][0] == 0x06:
+                digest_oid = _oid(algo_parts[0][1])
     if signed_attrs_raw is None:
         raise CMSVerificationError("SignerInfo has no signedAttrs")
     if signature is None:
         raise CMSVerificationError("SignerInfo has no signature")
+    if digest_oid is None:
+        raise CMSVerificationError("SignerInfo has no digestAlgorithm")
+    hash_factory = _DIGEST_ALGORITHMS.get(digest_oid)
+    if hash_factory is None:
+        raise CMSVerificationError(f"unsupported CMS digest algorithm {digest_oid}")
+    digest_algorithm = hash_factory()
 
-    # messageDigest must equal SHA-256 of eContent. Without this, signedAttrs
-    # could be lifted onto a different TSTInfo.
+    # messageDigest must equal the digest of eContent under digestAlgorithm.
+    # Without this, signedAttrs could be lifted onto a different TSTInfo.
     digest_attr: bytes | None = None
     for _, attribute in _children(signed_attrs_raw):
         parts = _children(attribute)
@@ -241,13 +265,18 @@ def verify_timestamp_token(
                 digest_attr = values[0][1]
     if digest_attr is None:
         raise CMSVerificationError("signedAttrs has no messageDigest attribute")
-    if digest_attr != hashlib.sha256(econtent).digest():
+    if digest_attr != hashlib.new(digest_algorithm.name, econtent).digest():
         raise CMSVerificationError("messageDigest does not match eContent")
 
     # CMS signs the DER re-encoding of signedAttrs as an explicit SET OF,
     # not the [0] IMPLICIT form that appears in the token.
     signer_cert = certificates[0]
-    _verify_signature(signer_cert, signature, _reencode(0x31, signed_attrs_raw))
+    _verify_signature(
+        signer_cert,
+        signature,
+        _reencode(0x31, signed_attrs_raw),
+        digest_algorithm,
+    )
 
     imprint = _extract_message_imprint(econtent)
     if imprint != expected_imprint:
