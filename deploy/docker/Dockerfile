@@ -40,7 +40,9 @@ RUN apt-get update \
 # against the index at build time. The lock already carries the SQLite storage
 # backend (aiosqlite) this image uses.
 COPY requirements.lock ./
+COPY requirements-s3.lock ./
 RUN pip install --no-cache-dir --require-hashes -r requirements.lock
+RUN pip install --no-cache-dir --require-hashes -r requirements-s3.lock
 
 # The package itself, without re-resolving dependencies. `pip check` then fails
 # the build if the lock is missing anything the package declares (REG-D70).
@@ -72,6 +74,8 @@ COPY aegis ./aegis
 COPY aegis_server ./aegis_server
 COPY integrations ./integrations
 COPY deploy/seccomp/aegis.json /etc/aegis/seccomp.json
+COPY deploy/certs/freetsa-cacert.pem /etc/aegis/tsa-ca.pem
+RUN chmod 644 /etc/aegis/tsa-ca.pem
 
 # Licence texts travel with every image
 COPY LICENSE NOTICE /licenses/
