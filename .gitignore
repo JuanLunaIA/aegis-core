@@ -38,7 +38,7 @@ connectors/envoy-wasm/target/
 .env.*
 !.env.example
 *.pem
-!deploy/certs/freetsa-cacert.pem
+!deploy/certs/freetsa-cacert.crt
 *.key
 *.p12
 

@@ -74,7 +74,7 @@ COPY aegis ./aegis
 COPY aegis_server ./aegis_server
 COPY integrations ./integrations
 COPY deploy/seccomp/aegis.json /etc/aegis/seccomp.json
-COPY deploy/certs/freetsa-cacert.pem /etc/aegis/tsa-ca.pem
+COPY deploy/certs/freetsa-cacert.crt /etc/aegis/tsa-ca.pem
 RUN chmod 644 /etc/aegis/tsa-ca.pem
 
 # Licence texts travel with every image
