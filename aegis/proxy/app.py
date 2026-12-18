@@ -2271,13 +2271,15 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             "X-RateLimit-Remaining-Tokens": str(decision.token_remaining),
         }
 
-    async def _forwarder_for(principal: Principal) -> LLMForwarder:
-        """The platform forwarder, or the tenant's own one in aegis_cloud mode."""
+    async def _forwarder_for(principal: Principal, model: str | None = None) -> LLMForwarder:
+        """The platform forwarder, or the tenant's provider selected by model."""
         tenancy = getattr(state, "cloud_tenancy", None)
         if tenancy is None or principal.auth_method != "aegis_cloud":
             return state.forwarder
         try:
-            forwarder: LLMForwarder = await tenancy.forwarder_for(principal, state.forwarder)
+            forwarder: LLMForwarder = await tenancy.forwarder_for(
+                principal, state.forwarder, model
+            )
         except TenancyError as exc:
             raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
         return forwarder
@@ -2566,6 +2568,48 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             content={"status": "ready" if forwarder_ready else "starting"},
         )
 
+    @app.get("/v1/models")
+    async def list_models(
+        principal: Annotated[Principal, Depends(validate_proxy_auth)],
+    ) -> JSONResponse:
+        """OpenAI-compatible model list for auto-detection and multi-provider routing."""
+        tenancy = getattr(state, "cloud_tenancy", None)
+        models: list[dict[str, Any]] = []
+        if tenancy is not None and principal.auth_method == "aegis_cloud":
+            try:
+                models = await tenancy.list_models(principal)
+            except TenancyError as exc:
+                raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
+        if not models:
+            default_model = str(getattr(cfg, "provider_model", "") or "aegis-default")
+            models = [
+                {
+                    "id": default_model,
+                    "provider": str(getattr(cfg, "provider", "aegis") or "aegis"),
+                    "label": "Aegis",
+                    "credential_id": None,
+                }
+            ]
+        return JSONResponse(
+            content={
+                "object": "list",
+                "data": [
+                    {
+                        "id": item["id"],
+                        "object": "model",
+                        "created": 0,
+                        "owned_by": str(item.get("provider") or "aegis"),
+                        "aegis": {
+                            "provider": str(item.get("provider") or "aegis"),
+                            "label": str(item.get("label") or ""),
+                            "credential_id": item.get("credential_id"),
+                        },
+                    }
+                    for item in models
+                ],
+            }
+        )
+
     @app.post("/v1/waf/evaluate")
     async def evaluate_waf(
         request: Request,
@@ -2726,7 +2770,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                 "Ensure the server lifespan completed before sending requests.",
             )
         try:
-            forwarder = await _forwarder_for(principal)
+            forwarder = await _forwarder_for(principal, str(body.get("model") or "") or None)
         except HTTPException:
             await reservation.refund(0)
             raise
@@ -3162,7 +3206,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
         request_id = str(uuid.uuid4())
         rate_decision, reservation = await _reserve_budget(principal, body)
         try:
-            forwarder = await _forwarder_for(principal)
+            forwarder = await _forwarder_for(principal, str(body.get("model") or "") or None)
         except HTTPException:
             await reservation.refund(0)
             raise
@@ -3529,7 +3573,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="Proxy not ready: forwarder has not been initialized.",
             )
-        forwarder = await _forwarder_for(principal)
+        forwarder = await _forwarder_for(principal, str(body.get("model") or "") or None)
         session_id = (
             request.headers.get("x-aegis-session-id")
             or request.headers.get("x-session-id")

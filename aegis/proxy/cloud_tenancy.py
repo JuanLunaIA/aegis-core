@@ -291,12 +291,16 @@ class CloudTenancy:
 
     # ── upstreams ─────────────────────────────────────────────────────────
 
-    async def _upstream(self, principal: Principal) -> _Upstream:
+    async def _upstream(self, principal: Principal, model: str | None = None) -> _Upstream:
         slug = principal.tenant_id
-        cached = self._upstreams.get(slug)
+        cache_key = slug + "\0" + (model or "")
+        cached = self._upstreams.get(cache_key)
         if cached is not None and cached[0] > time.monotonic():
             return cached[1]
-        response = await self._call("GET", f"/v1/internal/orgs/{quote(slug, safe='')}/provider", {})
+        extra = {"x-aegis-model": model} if model else {}
+        response = await self._call(
+            "GET", f"/v1/internal/orgs/{quote(slug, safe='')}/provider", extra
+        )
         if response.status_code != 200:
             logger.error(
                 "aegis_cloud: provider lookup answered %s %s",
@@ -316,7 +320,7 @@ class CloudTenancy:
         except (ValueError, KeyError, TypeError, json.JSONDecodeError):
             logger.error("aegis_cloud: provider answer for a tenant could not be used")
             raise _unavailable() from None
-        self._cache_put(self._upstreams, slug, (time.monotonic() + PROVIDER_TTL_SECONDS, upstream))
+        self._cache_put(self._upstreams, cache_key, (time.monotonic() + PROVIDER_TTL_SECONDS, upstream))
         return upstream
 
     def _open_byok(self, body: dict[str, Any], principal: Principal) -> _Upstream:
@@ -343,9 +347,11 @@ class CloudTenancy:
             provider_id=provider_id,
         )
 
-    async def forwarder_for(self, principal: Principal, default: Any) -> Any:
-        """The forwarder for *principal*: the platform one or the tenant's own."""
-        upstream = await self._upstream(principal)
+    async def forwarder_for(
+        self, principal: Principal, default: Any, model: str | None = None
+    ) -> Any:
+        """The forwarder for *principal* and requested model."""
+        upstream = await self._upstream(principal, model)
         if upstream.source == "platform":
             return default
         if self._egress_guard is not None and not self._egress_guard.is_allowed(upstream.base_url):
@@ -356,7 +362,8 @@ class CloudTenancy:
                 (upstream.provider, upstream.base_url, upstream.model, upstream.api_key)
             ).encode()
         ).hexdigest()
-        current = self._forwarders.get(principal.tenant_id)
+        forwarder_key = principal.tenant_id + "\0" + (model or "")
+        current = self._forwarders.get(forwarder_key)
         if current is not None and current[0] == fingerprint:
             return current[1]
         forwarder = await self._build(upstream)
@@ -364,8 +371,42 @@ class CloudTenancy:
             # shortcut: a replaced forwarder may still serve in-flight requests,
             # so it is closed at shutdown, not now; fine while key rotations are rare.
             self._retired.append(current[1])
-        self._forwarders[principal.tenant_id] = (fingerprint, forwarder)
+        self._forwarders[forwarder_key] = (fingerprint, forwarder)
         return forwarder
+
+    async def list_models(self, principal: Principal) -> list[dict[str, Any]]:
+        """Models enabled for the tenant's shared endpoint (OpenAI /v1/models)."""
+        slug = principal.tenant_id
+        response = await self._call(
+            "GET", f"/v1/internal/orgs/{quote(slug, safe='')}/models", {}
+        )
+        if response.status_code != 200:
+            logger.error(
+                "aegis_cloud: models lookup answered %s %s",
+                response.status_code,
+                self._error_code(response),
+            )
+            raise _unavailable()
+        try:
+            body = response.json()
+            rows = body["models"]
+            if not isinstance(rows, list):
+                raise ValueError("models must be a list")
+            out: list[dict[str, Any]] = []
+            for item in rows:
+                if isinstance(item, dict) and isinstance(item.get("id"), str) and item["id"]:
+                    out.append(
+                        {
+                            "id": item["id"],
+                            "provider": str(item.get("provider") or "aegis"),
+                            "label": str(item.get("label") or ""),
+                            "credential_id": item.get("credential_id"),
+                        }
+                    )
+            return out
+        except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+            logger.error("aegis_cloud: models answer is malformed")
+            raise _unavailable() from None
 
     async def _build(self, upstream: _Upstream) -> Any:
         from aegis.providers import build_provider
