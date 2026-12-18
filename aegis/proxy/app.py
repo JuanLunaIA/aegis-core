@@ -2625,6 +2625,16 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                 tenant_id=principal.tenant_id,
                 endpoint=request.url.path,
             )
+            _capture_content(
+                principal, request, f"waf-{uuid.uuid4()}", provider=cfg.provider,
+                model=str(body.get("model") or "unknown"), raw_body=raw_body,
+                status="blocked_policy", error=f"WAF: {waf_result.reason}",
+            )
+            _capture_content(
+                principal, request, f"waf-{uuid.uuid4()}", provider=cfg.provider,
+                model=str(body.get("model") or "unknown"), raw_body=raw_body,
+                status="blocked_policy", error=f"WAF: {waf_result.reason}",
+            )
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Payload rejected by WAF: {waf_result.reason}",
@@ -2694,6 +2704,11 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                 request_bytes=_rejection_evidence_bytes(body),
                 tenant_id=principal.tenant_id,
                 endpoint=request.url.path,
+            )
+            _capture_content(
+                principal, request, f"waf-session-{uuid.uuid4()}", provider=cfg.provider,
+                model=str(body.get("model") or "unknown"), raw_body=raw_body,
+                status="blocked_policy", error=f"Behavioral WAF: {session_waf.reason}",
             )
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -2804,7 +2819,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                         principal, request, request_id,
                         provider="openai", model=str(body.get("model") or "unknown"),
                         raw_body=raw_body,
-                        response_text=summary.response_preview.decode("utf-8", "replace") or "[NOT_CAPTURED:stream_preview_empty]",
+                        response_text=summary.captured_text or summary.response_preview.decode("utf-8", "replace") or "[NOT_CAPTURED:stream_preview_empty]",
                         status="ok" if summary.terminal_outcome == "complete" else "interrupted",
                     )
                     for entity, count in summary.redaction_hits.items():
@@ -3233,7 +3248,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                     principal, request, request_id,
                     provider="anthropic", model=str(body.get("model") or "unknown"),
                     raw_body=raw_body,
-                    response_text=summary.response_preview.decode("utf-8", "replace") or "[NOT_CAPTURED:stream_preview_empty]",
+                    response_text=summary.captured_text or summary.response_preview.decode("utf-8", "replace") or "[NOT_CAPTURED:stream_preview_empty]",
                     status="ok" if summary.terminal_outcome == "complete" else "interrupted",
                 )
                 for entity, count in summary.redaction_hits.items():
@@ -3541,6 +3556,11 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                 request_bytes=_rejection_evidence_bytes(body),
                 tenant_id=principal.tenant_id,
                 endpoint=request.url.path,
+            )
+            _capture_content(
+                principal, request, f"waf-session-{uuid.uuid4()}", provider=cfg.provider,
+                model=str(body.get("model") or "unknown"), raw_body=raw_body,
+                status="blocked_policy", error=f"Behavioral WAF: {session_waf.reason}",
             )
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,

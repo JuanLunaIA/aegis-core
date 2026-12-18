@@ -62,6 +62,9 @@ class StreamEvidenceSummary:
     # Tool calls the upstream started: distinct OpenAI delta.tool_calls indexes
     # per choice, or Anthropic tool_use content blocks. Metering bills on them.
     tool_calls: int = 0
+    # Full text observed after redaction (bounded by max_response_bytes); used
+    # by the opt-in conversation vault instead of the truncated preview.
+    captured_text: str = ""
 
 
 _DETACHED_TERMINAL_COMMITS: set[asyncio.Task[None]] = set()
@@ -530,6 +533,8 @@ class BoundedStreamProxy:
         self._digest = hashlib.sha256()
         self._size = 0
         self._preview = bytearray()
+        self._captured_chunks: list[str] = []
+        self._captured_chars = 0
         self._token_count = 0
         self._tool_calls: set[tuple[int, int]] = set()
         self._last_content_template: dict[str, Any] | None = None
@@ -919,6 +924,48 @@ class BoundedStreamProxy:
         remaining = self._preview_limit - len(self._preview)
         if remaining > 0:
             self._preview.extend(data[:remaining])
+        self._capture_delta_text(data)
+
+    def _capture_delta_text(self, data: bytes) -> None:
+        """Extract assistant text deltas from canonical SSE; bounded by response limit."""
+        if self._captured_chars >= self._max_response_bytes:
+            return
+        for line in data.splitlines():
+            if not line.startswith(b"data:"):
+                continue
+            raw = line[5:].strip()
+            if not raw or raw == b"[DONE]":
+                continue
+            try:
+                payload = json.loads(raw.decode("utf-8", "replace"))
+            except ValueError:
+                continue
+            if not isinstance(payload, dict):
+                continue
+            texts: list[str] = []
+            if self._protocol == "anthropic":
+                delta = payload.get("delta")
+                if isinstance(delta, dict) and isinstance(delta.get("text"), str):
+                    texts.append(delta["text"])
+            else:
+                for choice in payload.get("choices") or []:
+                    if not isinstance(choice, dict):
+                        continue
+                    delta = choice.get("delta")
+                    if isinstance(delta, dict):
+                        if isinstance(delta.get("content"), str):
+                            texts.append(delta["content"])
+                        elif isinstance(delta.get("text"), str):
+                            texts.append(delta["text"])
+                    elif isinstance(choice.get("text"), str):
+                        texts.append(choice["text"])
+            for text in texts:
+                room = self._max_response_bytes - self._captured_chars
+                if room <= 0:
+                    return
+                piece = text[:room]
+                self._captured_chunks.append(piece)
+                self._captured_chars += len(piece)
 
     def _freeze_summary(
         self, outcome: TerminalOutcome, *, final_marker_included: bool
@@ -944,6 +991,7 @@ class BoundedStreamProxy:
             elapsed_seconds=time.perf_counter() - self._started,
             redaction_hits=self._redactors.stats,
             tool_calls=len(self._tool_calls),
+            captured_text="".join(self._captured_chunks),
         )
         return summary
 
