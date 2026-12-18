@@ -183,6 +183,12 @@ class WAFResult:
     shadow_blocked: bool = False
 
 
+# Aligned with app._MAX_JSON_NESTING: OpenAI/Hermes tool schemas routinely
+# nest above the old 10-level guard, so a lower structural limit rejects
+# legitimate requests. The parser bound remains the outer DoS guard.
+MAX_PAYLOAD_DEPTH = 32
+
+
 class AegisWAF:
     """
     Two-layer LLM payload firewall.
@@ -454,12 +460,16 @@ class AegisWAF:
     # ── helpers ───────────────────────────────────────────────────────
 
     def _is_too_deep(self, data: Any, depth: int) -> bool:
-        if depth > 10:
-            return True
-        if isinstance(data, dict):
-            return any(self._is_too_deep(v, depth + 1) for v in data.values())
-        if isinstance(data, list):
-            return any(self._is_too_deep(i, depth + 1) for i in data)
+        """Iterative bounded depth check (aligned with the JSON parser guard)."""
+        stack: list[tuple[Any, int]] = [(data, depth)]
+        while stack:
+            node, level = stack.pop()
+            if level > MAX_PAYLOAD_DEPTH:
+                return True
+            if isinstance(node, dict):
+                stack.extend((value, level + 1) for value in node.values())
+            elif isinstance(node, (list, tuple)):
+                stack.extend((item, level + 1) for item in node)
         return False
 
     @staticmethod

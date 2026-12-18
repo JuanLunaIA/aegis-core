@@ -447,8 +447,9 @@ class _AppState:
 
 # Deeper than any chat, completions or messages body needs, and far below the
 # ~450 levels at which canonical_normalize exhausts the recursion limit. The
-# WAF refuses more than ten levels itself, with evidence; this bound only has
-# to stop a body before it can crash the parse (REG-D98).
+# WAF uses the same 32-level structural bound (aligned so Hermes/OpenAI tool
+# schemas are accepted); this bound stops a body before it can crash the parse
+# (REG-D98).
 _MAX_JSON_NESTING = 32
 
 

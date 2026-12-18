@@ -154,16 +154,15 @@ def test_an_unparseable_body_is_not_recorded(endpoint_client, raw: bytes) -> Non
     assert not resp.headers.get("x-aegis-rejection-id")
 
 
-def test_nesting_within_the_bound_still_reaches_the_waf(endpoint_client) -> None:
-    """Depth 11 to 32 is the WAF's to refuse, with a durable rejection node."""
+def test_nesting_within_the_bound_reaches_the_provider(endpoint_client) -> None:
+    """Depth up to 32 is valid for OpenAI tool schemas; only the parser bound refuses."""
     path, client, _ = endpoint_client
     resp = client.post(
         path,
         headers={"Authorization": "Bearer sk-valid", "content-type": "application/json"},
         content=_nested(20),
     )
-    assert resp.status_code == 403, (path, resp.text[:200])
-    assert resp.headers.get("x-aegis-rejection-id")
+    assert resp.status_code == 200, (path, resp.text[:200])
 
 
 def test_nesting_check_is_iterative_and_exact() -> None:

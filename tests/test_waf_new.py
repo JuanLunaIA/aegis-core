@@ -20,12 +20,11 @@ def test_waf_init_importerror_guard_is_none():
 # ── _is_too_deep — returns True (line 182) ───────────────────────────────────
 
 
-def test_is_too_deep_true_at_depth_11():
+def test_is_too_deep_true_past_parser_bound():
     waf = AegisWAF()
-    # depth starts at 0; after 11 recursive calls it hits > 10
     nested: dict = {}
     d = nested
-    for _ in range(12):
+    for _ in range(34):
         d["x"] = {}
         d = d["x"]
 
@@ -36,13 +35,29 @@ def test_inspect_payload_too_deep_returns_not_allowed():
     waf = AegisWAF()
     nested: dict = {}
     d = nested
-    for _ in range(12):
+    for _ in range(34):
         d["x"] = {}
         d = d["x"]
 
     result = waf.inspect_payload(nested)
     assert result.allowed is False
     assert "too deep" in result.reason
+
+
+def test_hermes_tool_schema_depth_is_allowed():
+    waf = AegisWAF()
+    nested: dict = {}
+    d = nested
+    for _ in range(20):
+        d["x"] = {}
+        d = d["x"]
+    body = {
+        "model": "deepseek-chat",
+        "messages": [{"role": "user", "content": "hola"}],
+        "tools": [{"type": "function", "function": {"name": "t", "parameters": nested}}],
+    }
+    result = waf.inspect_payload(body)
+    assert result.allowed is True, result.reason
 
 
 # ── Layer-2 WAF block (lines 164-174) ────────────────────────────────────────
@@ -222,7 +237,7 @@ class TestWAFShadowMode:
         waf = AegisWAF(shadow_mode=True)
         nested: dict = {}
         d = nested
-        for _ in range(15):
+        for _ in range(34):
             d["x"] = {}
             d = d["x"]
         result = waf.inspect_payload(nested)
