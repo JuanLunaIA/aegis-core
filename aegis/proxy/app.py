@@ -82,6 +82,7 @@ from aegis.proxy.dmz_middleware import DMZSourceIPMiddleware
 from aegis.proxy.edge import EdgeSecretMiddleware
 from aegis.proxy.forwarder import LLMForwarder
 from aegis.proxy.metering import Usage, UsageOutbox, cloud_config, usage_from_response
+from aegis.proxy import content_capture
 from aegis.proxy.rate_limiter import (
     DualRateLimiter,
     RateLimitBackendUnavailableError,
@@ -420,6 +421,8 @@ class _AppState:
     # Aegis Cloud usage metering (aegis.proxy.metering). None when it is off.
     usage_outbox: UsageOutbox | None
     usage_task: asyncio.Task[None] | None
+    content_outbox: Any
+    content_task: asyncio.Task[None] | None
 
     def get_analyzer(self, session_id: str) -> ResponseAnalyzer:
         return self.analyzers.get(session_id)
@@ -1245,6 +1248,8 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
     state.terminal_outbox = None
     state.usage_outbox = None
     state.usage_task = None
+    state.content_outbox = None
+    state.content_task = None
     state.proxy_auth = ProxyKeyAuth(cfg)
     state.audit_auth = AuditKeyAuth(cfg)
     state.waf = AegisWAF(strict_mode=cfg.waf_strict_mode)
@@ -1691,6 +1696,14 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                 state.usage_task = asyncio.create_task(
                     state.usage_outbox.run(), name="aegis-usage-metering"
                 )
+                if content_capture.content_capture_enabled():
+                    state.content_outbox = content_capture.ContentOutbox(
+                        cfg.wal_path.with_name(cfg.wal_path.name + ".content-outbox.jsonl"),
+                        egress_guard=egress_guard,
+                    )
+                    state.content_task = asyncio.create_task(
+                        state.content_outbox.run(), name="aegis-content-capture"
+                    )
             state.sessions = SessionLifecycleManager(max_sessions=4_096)
             state.analysis_workers = [
                 asyncio.create_task(_analysis_worker(state), name=f"aegis-analysis-{index}")
@@ -1835,6 +1848,15 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
         tenancy_client = getattr(state, "cloud_tenancy", None)
         if tenancy_client is not None:
             await tenancy_client.stop()
+        if state.content_task is not None:
+            state.content_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await state.content_task
+            if state.content_outbox is not None:
+                with contextlib.suppress(Exception):
+                    await asyncio.wait_for(
+                        state.content_outbox.flush_once(), timeout=2.0
+                    )
         if state.usage_task is not None:
             state.usage_task.cancel()
             with suppress(asyncio.CancelledError):
@@ -1996,6 +2018,42 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             )
         except OSError:
             logger.exception("usage event not written to the metering outbox")
+
+    def _capture_content(
+        principal: Principal,
+        request: Request,
+        request_id: str,
+        *,
+        provider: str,
+        model: str,
+        raw_body: bytes,
+        response: object = None,
+        response_text: str = "",
+        status: str = "ok",
+        error: str | None = None,
+    ) -> None:
+        """Queue a content turn for the encrypted conversation vault; never fails a request."""
+        outbox = getattr(state, "content_outbox", None)
+        if outbox is None:
+            return
+        try:
+            content_capture.record_exchange(
+                outbox,
+                org_slug=principal.tenant_id,
+                request_id=request_id,
+                headers=dict(request.headers),
+                provider=provider,
+                model=model,
+                raw_body=raw_body,
+                response=response,
+                response_text=response_text,
+                status=status,
+                error=error,
+            )
+        except OSError:
+            logger.exception("content capture event not written to outbox")
+        except Exception:
+            logger.exception("content capture failed")
 
     async def _commit_evidence(
         rid: str,
@@ -2742,6 +2800,13 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                         ),
                         request_headers=dict(request.headers),
                     )
+                    _capture_content(
+                        principal, request, request_id,
+                        provider="openai", model=str(body.get("model") or "unknown"),
+                        raw_body=raw_body,
+                        response_text=summary.response_preview.decode("utf-8", "replace") or "[NOT_CAPTURED:stream_preview_empty]",
+                        status="ok" if summary.terminal_outcome == "complete" else "interrupted",
+                    )
                     for entity, count in summary.redaction_hits.items():
                         observability.STREAM_REDACTIONS.labels(
                             provider="openai", entity=entity
@@ -2895,6 +2960,12 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                 status_class=f"{upstream.status_code // 100}xx",
             ).inc()
             await reservation.refund(0)
+            _capture_content(
+                principal, request, request_id, provider="openai",
+                model=str(body.get("model") or "unknown"), raw_body=raw_body,
+                response=upstream.content, status="failed_not_sent",
+                error=f"upstream HTTP {upstream.status_code}",
+            )
             return await _durable_error_response(
                 request_id=request_id,
                 session_id=session_id,
@@ -2966,6 +3037,11 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             provider="openai",
             usage=usage_from_response("openai", resp_json, raw_body),
             request_headers=dict(request.headers),
+        )
+        _capture_content(
+            principal, request, request_id,
+            provider="openai", model=str(body.get("model") or "unknown"),
+            raw_body=raw_body, response=resp_json, status="ok",
         )
         queued = _enqueue_analysis(
             request_id,
@@ -3153,6 +3229,13 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                     ),
                     request_headers=dict(request.headers),
                 )
+                _capture_content(
+                    principal, request, request_id,
+                    provider="anthropic", model=str(body.get("model") or "unknown"),
+                    raw_body=raw_body,
+                    response_text=summary.response_preview.decode("utf-8", "replace") or "[NOT_CAPTURED:stream_preview_empty]",
+                    status="ok" if summary.terminal_outcome == "complete" else "interrupted",
+                )
                 for entity, count in summary.redaction_hits.items():
                     observability.STREAM_REDACTIONS.labels(provider="anthropic", entity=entity).inc(
                         count
@@ -3290,6 +3373,12 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
         response_json = upstream.json()
         if upstream.status_code < 200 or upstream.status_code >= 300:
             await reservation.refund(0)
+            _capture_content(
+                principal, request, request_id, provider="anthropic",
+                model=str(body.get("model") or "unknown"), raw_body=raw_body,
+                response=upstream.content, status="failed_not_sent",
+                error=f"upstream HTTP {upstream.status_code}",
+            )
             return await _durable_error_response(
                 request_id=request_id,
                 session_id=session_id,
@@ -3353,6 +3442,11 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             provider="anthropic",
             usage=usage_from_response("anthropic", response_json, raw_body),
             request_headers=dict(request.headers),
+        )
+        _capture_content(
+            principal, request, request_id,
+            provider="anthropic", model=str(body.get("model") or "unknown"),
+            raw_body=raw_body, response=response_json, status="ok",
         )
         response = Response(
             content=response_content,
