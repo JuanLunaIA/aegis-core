@@ -12,21 +12,18 @@ the outbox never contains credentials or provider keys.
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import logging
 import os
-import re
 import secrets
 import threading
 import time
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
 
 import httpx
 
-from aegis.proxy.metering import DEFAULT_MAX_SPOOL_BYTES, _SLUG_RE, _TIMEOUT, cloud_config, sign
+from aegis.proxy.metering import _SLUG_RE, _TIMEOUT, DEFAULT_MAX_SPOOL_BYTES, cloud_config, sign
 
 logger = logging.getLogger(__name__)
 _CONTENT_PATH = "/v1/internal/content/ingest"
@@ -98,9 +95,10 @@ def extract_assistant_text(value: object) -> str:
         choice = choices[0] if isinstance(choices[0], dict) else {}
         message = choice.get("message") if isinstance(choice, dict) else None
         if isinstance(message, dict):
-            return _content_text(message.get("content"))[:_MAX_CONTENT] or _content_text(
-                message.get("text")
-            )[:_MAX_CONTENT]
+            return (
+                _content_text(message.get("content"))[:_MAX_CONTENT]
+                or _content_text(message.get("text"))[:_MAX_CONTENT]
+            )
         if isinstance(choice, dict) and "text" in choice:
             return _content_text(choice.get("text"))[:_MAX_CONTENT]
     content = value.get("content")
@@ -188,10 +186,17 @@ class ContentOutbox:
         files = [self.path, *self._segments()]
         return sum(f.stat().st_size for f in files if f.exists())
 
-    def record(self, org_slug: str, thread_key: str, title: str, turns: list[dict[str, Any]]) -> bool:
+    def record(
+        self, org_slug: str, thread_key: str, title: str, turns: list[dict[str, Any]]
+    ) -> bool:
         if not _SLUG_RE.fullmatch(org_slug or "") or not turns:
             return False
-        event = {"org_slug": org_slug, "thread_key": thread_key[:160], "title": title[:300], "turns": turns}
+        event = {
+            "org_slug": org_slug,
+            "thread_key": thread_key[:160],
+            "title": title[:300],
+            "turns": turns,
+        }
         data = json.dumps(event, separators=(",", ":"), ensure_ascii=False) + "\n"
         with self._lock:
             if self._spool_bytes + len(data.encode()) > self._max_bytes:
@@ -224,7 +229,9 @@ class ContentOutbox:
             return 0
         await asyncio.to_thread(self._rotate)
         accepted = 0
-        async with httpx.AsyncClient(timeout=_TIMEOUT, transport=self._transport, follow_redirects=False) as client:
+        async with httpx.AsyncClient(
+            timeout=_TIMEOUT, transport=self._transport, follow_redirects=False
+        ) as client:
             for segment in self._segments():
                 lines = segment.read_text(encoding="utf-8").splitlines()
                 remaining: list[str] = []
@@ -250,7 +257,9 @@ class ContentOutbox:
                         ),
                     }
                     try:
-                        resp = await client.post(f"{base_url}{_CONTENT_PATH}", content=body, headers=headers)
+                        resp = await client.post(
+                            f"{base_url}{_CONTENT_PATH}", content=body, headers=headers
+                        )
                     except httpx.HTTPError:
                         remaining.append(line)
                         continue

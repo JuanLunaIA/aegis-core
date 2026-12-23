@@ -72,6 +72,7 @@ from aegis.core.tenancy import TenantMismatch, tenant_from_headers
 from aegis.core.text_delta_restore import restoring_delta_stream
 from aegis.core.waf_session import WAFSessionTracker
 from aegis.core.zk_native import forensic_preview_warning
+from aegis.proxy import content_capture
 from aegis.proxy.analyzer import ResponseAnalyzer
 from aegis.proxy.attestation_api import build_attestation_router
 from aegis.proxy.audit_api import build_audit_router
@@ -82,7 +83,6 @@ from aegis.proxy.dmz_middleware import DMZSourceIPMiddleware
 from aegis.proxy.edge import EdgeSecretMiddleware
 from aegis.proxy.forwarder import LLMForwarder
 from aegis.proxy.metering import Usage, UsageOutbox, cloud_config, usage_from_response
-from aegis.proxy import content_capture
 from aegis.proxy.rate_limiter import (
     DualRateLimiter,
     RateLimitBackendUnavailableError,
@@ -1851,13 +1851,11 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             await tenancy_client.stop()
         if state.content_task is not None:
             state.content_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError, Exception):
+            with suppress(asyncio.CancelledError, Exception):
                 await state.content_task
             if state.content_outbox is not None:
-                with contextlib.suppress(Exception):
-                    await asyncio.wait_for(
-                        state.content_outbox.flush_once(), timeout=2.0
-                    )
+                with suppress(Exception):
+                    await asyncio.wait_for(state.content_outbox.flush_once(), timeout=2.0)
         if state.usage_task is not None:
             state.usage_task.cancel()
             with suppress(asyncio.CancelledError):
@@ -2278,9 +2276,7 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
         if tenancy is None or principal.auth_method != "aegis_cloud":
             return state.forwarder
         try:
-            forwarder: LLMForwarder = await tenancy.forwarder_for(
-                principal, state.forwarder, model
-            )
+            forwarder: LLMForwarder = await tenancy.forwarder_for(principal, state.forwarder, model)
         except TenancyError as exc:
             raise HTTPException(status_code=exc.status_code, detail=exc.detail) from None
         return forwarder
@@ -2671,14 +2667,14 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                 endpoint=request.url.path,
             )
             _capture_content(
-                principal, request, f"waf-{uuid.uuid4()}", provider=cfg.provider,
-                model=str(body.get("model") or "unknown"), raw_body=raw_body,
-                status="blocked_policy", error=f"WAF: {waf_result.reason}",
-            )
-            _capture_content(
-                principal, request, f"waf-{uuid.uuid4()}", provider=cfg.provider,
-                model=str(body.get("model") or "unknown"), raw_body=raw_body,
-                status="blocked_policy", error=f"WAF: {waf_result.reason}",
+                principal,
+                request,
+                f"waf-{uuid.uuid4()}",
+                provider=cfg.provider,
+                model=str(body.get("model") or "unknown"),
+                raw_body=raw_body,
+                status="blocked_policy",
+                error=f"WAF: {waf_result.reason}",
             )
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -2751,9 +2747,14 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                 endpoint=request.url.path,
             )
             _capture_content(
-                principal, request, f"waf-session-{uuid.uuid4()}", provider=cfg.provider,
-                model=str(body.get("model") or "unknown"), raw_body=raw_body,
-                status="blocked_policy", error=f"Behavioral WAF: {session_waf.reason}",
+                principal,
+                request,
+                f"waf-session-{uuid.uuid4()}",
+                provider=cfg.provider,
+                model=str(body.get("model") or "unknown"),
+                raw_body=raw_body,
+                status="blocked_policy",
+                error=f"Behavioral WAF: {session_waf.reason}",
             )
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -2861,10 +2862,15 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                         request_headers=dict(request.headers),
                     )
                     _capture_content(
-                        principal, request, request_id,
-                        provider="openai", model=str(body.get("model") or "unknown"),
+                        principal,
+                        request,
+                        request_id,
+                        provider="openai",
+                        model=str(body.get("model") or "unknown"),
                         raw_body=raw_body,
-                        response_text=summary.captured_text or summary.response_preview.decode("utf-8", "replace") or "[NOT_CAPTURED:stream_preview_empty]",
+                        response_text=summary.captured_text
+                        or summary.response_preview.decode("utf-8", "replace")
+                        or "[NOT_CAPTURED:stream_preview_empty]",
                         status="ok" if summary.terminal_outcome == "complete" else "interrupted",
                     )
                     for entity, count in summary.redaction_hits.items():
@@ -3021,9 +3027,14 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             ).inc()
             await reservation.refund(0)
             _capture_content(
-                principal, request, request_id, provider="openai",
-                model=str(body.get("model") or "unknown"), raw_body=raw_body,
-                response=upstream.content, status="failed_not_sent",
+                principal,
+                request,
+                request_id,
+                provider="openai",
+                model=str(body.get("model") or "unknown"),
+                raw_body=raw_body,
+                response=upstream.content,
+                status="failed_not_sent",
                 error=f"upstream HTTP {upstream.status_code}",
             )
             return await _durable_error_response(
@@ -3099,9 +3110,14 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             request_headers=dict(request.headers),
         )
         _capture_content(
-            principal, request, request_id,
-            provider="openai", model=str(body.get("model") or "unknown"),
-            raw_body=raw_body, response=resp_json, status="ok",
+            principal,
+            request,
+            request_id,
+            provider="openai",
+            model=str(body.get("model") or "unknown"),
+            raw_body=raw_body,
+            response=resp_json,
+            status="ok",
         )
         queued = _enqueue_analysis(
             request_id,
@@ -3290,10 +3306,15 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                     request_headers=dict(request.headers),
                 )
                 _capture_content(
-                    principal, request, request_id,
-                    provider="anthropic", model=str(body.get("model") or "unknown"),
+                    principal,
+                    request,
+                    request_id,
+                    provider="anthropic",
+                    model=str(body.get("model") or "unknown"),
                     raw_body=raw_body,
-                    response_text=summary.captured_text or summary.response_preview.decode("utf-8", "replace") or "[NOT_CAPTURED:stream_preview_empty]",
+                    response_text=summary.captured_text
+                    or summary.response_preview.decode("utf-8", "replace")
+                    or "[NOT_CAPTURED:stream_preview_empty]",
                     status="ok" if summary.terminal_outcome == "complete" else "interrupted",
                 )
                 for entity, count in summary.redaction_hits.items():
@@ -3434,9 +3455,14 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
         if upstream.status_code < 200 or upstream.status_code >= 300:
             await reservation.refund(0)
             _capture_content(
-                principal, request, request_id, provider="anthropic",
-                model=str(body.get("model") or "unknown"), raw_body=raw_body,
-                response=upstream.content, status="failed_not_sent",
+                principal,
+                request,
+                request_id,
+                provider="anthropic",
+                model=str(body.get("model") or "unknown"),
+                raw_body=raw_body,
+                response=upstream.content,
+                status="failed_not_sent",
                 error=f"upstream HTTP {upstream.status_code}",
             )
             return await _durable_error_response(
@@ -3504,9 +3530,14 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
             request_headers=dict(request.headers),
         )
         _capture_content(
-            principal, request, request_id,
-            provider="anthropic", model=str(body.get("model") or "unknown"),
-            raw_body=raw_body, response=response_json, status="ok",
+            principal,
+            request,
+            request_id,
+            provider="anthropic",
+            model=str(body.get("model") or "unknown"),
+            raw_body=raw_body,
+            response=response_json,
+            status="ok",
         )
         response = Response(
             content=response_content,
@@ -3603,9 +3634,14 @@ def create_app(settings: AegisSettings | None = None) -> FastAPI:
                 endpoint=request.url.path,
             )
             _capture_content(
-                principal, request, f"waf-session-{uuid.uuid4()}", provider=cfg.provider,
-                model=str(body.get("model") or "unknown"), raw_body=raw_body,
-                status="blocked_policy", error=f"Behavioral WAF: {session_waf.reason}",
+                principal,
+                request,
+                f"waf-session-{uuid.uuid4()}",
+                provider=cfg.provider,
+                model=str(body.get("model") or "unknown"),
+                raw_body=raw_body,
+                status="blocked_policy",
+                error=f"Behavioral WAF: {session_waf.reason}",
             )
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,

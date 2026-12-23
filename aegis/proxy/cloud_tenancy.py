@@ -320,7 +320,9 @@ class CloudTenancy:
         except (ValueError, KeyError, TypeError, json.JSONDecodeError):
             logger.error("aegis_cloud: provider answer for a tenant could not be used")
             raise _unavailable() from None
-        self._cache_put(self._upstreams, cache_key, (time.monotonic() + PROVIDER_TTL_SECONDS, upstream))
+        self._cache_put(
+            self._upstreams, cache_key, (time.monotonic() + PROVIDER_TTL_SECONDS, upstream)
+        )
         return upstream
 
     def _open_byok(self, body: dict[str, Any], principal: Principal) -> _Upstream:
@@ -377,9 +379,7 @@ class CloudTenancy:
     async def list_models(self, principal: Principal) -> list[dict[str, Any]]:
         """Models enabled for the tenant's shared endpoint (OpenAI /v1/models)."""
         slug = principal.tenant_id
-        response = await self._call(
-            "GET", f"/v1/internal/orgs/{quote(slug, safe='')}/models", {}
-        )
+        response = await self._call("GET", f"/v1/internal/orgs/{quote(slug, safe='')}/models", {})
         if response.status_code != 200:
             logger.error(
                 "aegis_cloud: models lookup answered %s %s",
